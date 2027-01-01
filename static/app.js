@@ -258,7 +258,36 @@ function showPedalCard(el, id, sub, typeInf) {  hideKnobCard();
   KNOB_CARD = card;
 }
 
+/* 两态拨杆开关 (0/1 参数: AUTO WAH MODE 等): 点击切换, 样式如迷你踩钉 */
+function makeToggle(sid, pd) {
+  const wrap = document.createElement('div');
+  wrap.className = 'knob tggl';
+  let val = getParam(sid, pd.name, 0) ? 1 : 0;
+  const labs = pd.e && pd.e['0'] && pd.e['1'] ? [pd.e['0'], pd.e['1']] : ['OFF', 'ON'];
+  wrap.innerHTML = `<div class="tgl-track"><div class="tgl-thumb"></div></div>
+    <span class="klab nowrap">${pd.name}</span><span class="kv"></span>`;
+  const kv = wrap.querySelector('.kv'), track = wrap.querySelector('.tgl-track');
+  function paint() {
+    track.classList.toggle('on', val === 1);
+    kv.textContent = labs[val];
+  }
+  paint();
+  wrap.addEventListener('mouseenter', () => showKnobCard(wrap, sid, pd, () => labs[val]));
+  wrap.addEventListener('mouseleave', hideKnobCard);
+  wrap.addEventListener('pointerdown', async e => {
+    if (pd.ro) return;
+    e.stopPropagation(); e.preventDefault();
+    val = val ? 0 : 1;
+    paint();
+    const r = await api('/api/param', { section: sid, param: pd.name, val });
+    if (!r.ok) { val = val ? 0 : 1; paint(); toast('写入失败: ' + (r.err || '未知'), true); return; }
+    updateParamUI(sid, pd.name, val, true);
+  });
+  return wrap;
+}
+
 function makeKnob(sid, pd) {
+  if (!pd.ro && pd.min === 0 && pd.max === 1 && !pd.big && ['MODE', 'POLAR', 'WAVE', 'VOICE', 'SCRIPT'].includes(pd.name)) return makeToggle(sid, pd);
   const wrap = document.createElement('div');
   wrap.className = 'knob' + (pd.ro ? ' ro' : '');
   const min = pd.min, max = pd.max, unit = pd.big ? 'ms' : '';
@@ -269,7 +298,7 @@ function makeKnob(sid, pd) {
       <circle cx="${K_CX}" cy="${K_CY}" r="13.5" fill="#1b1e24" stroke="rgba(255,255,255,.22)"/>
       <line class="kptr" x1="${K_CX}" y1="14" x2="${K_CX}" y2="20.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
     </svg>
-    <span class="klab">${pd.name}</span><span class="kv"></span>`;
+    <span class="klab${pd.name.length <= 10 ? ' nowrap' : ''}">${pd.name}</span><span class="kv"></span>`;
   let val = getParam(sid, pd.name, min);
   const kv = wrap.querySelector('.kv'), kp = wrap.querySelector('.kptr'), ka = wrap.querySelector('.kval');
   function paint() {
