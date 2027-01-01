@@ -711,7 +711,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == '/style.css': self._file(os.path.join(RES, 'static', 'style.css'), 'text/css; charset=utf-8')
             elif self.path == '/api/db': self._file(os.path.join(RES, 'effects_db.json'), 'application/json; charset=utf-8')
             elif self.path == '/api/meta':
-                self._json({'sections': {k: {'title': v['title'], 'has_type': v['types'], 'params': v['params'], 'dynamic': bool(v.get('dynamic')), 'sys': bool(v.get('sys'))} for k, v in SECTIONS.items()},
+                self._json({'sections': {k: {'title': v['title'], 'has_type': v['types'], 'has_sw': v['sw'] is not None, 'params': v['params'], 'dynamic': bool(v.get('dynamic')), 'sys': bool(v.get('sys'))} for k, v in SECTIONS.items()},
                             'chains': {k: v[0] for k, v in CHAIN_BLOBS.items()},
                             'presets': {a: {s: PRESET_DESCS.get(a, {}).get(s, '') for s in songs} for a, songs in PRESETS.items()}})
             elif self.path == '/api/fxparams':

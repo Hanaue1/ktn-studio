@@ -32,7 +32,7 @@ select { background: var(--panel2); color: var(--txt); border: 1px solid var(--l
 input[type=text] { background: var(--panel2); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: 12px; }
 input[type=checkbox] { accent-color: var(--acc); }
 .branchbox { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 5px; cursor: pointer; }
-.wrap { max-width: 1280px; margin: 0 auto; padding: 18px 20px; }
+.wrap { max-width: 1640px; margin: 0 auto; padding: 18px 20px; }  /* 放宽一档: 右侧 DLY2/EQ 立架为新增空间, 主链可用宽度不减少 */
 h2.bar { font-size: 14px; color: var(--dim); font-weight: 600; letter-spacing: 1px; margin: 22px 0 10px; }
 h2.bar::after { content: ''; display: block; height: 1px; background: var(--line); margin-top: 6px; }
 
@@ -64,6 +64,13 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 }
 .pedal.draggable { cursor: grab; }
 .pedal.dragging { opacity: .4; }
+.pedal.static { cursor: default; }
+.pedal.static .kbadge { color: rgba(255,255,255,.4); }
+/* DLY2/EQ 独立右侧立架: 与 boardWrap 并排, 不挤占主链可用宽度 */
+#boardArea { display: flex; gap: 18px; align-items: stretch; }
+#boardArea > #boardWrap { flex: 1 1 auto; min-width: 0; }
+#sideRack { flex: 0 0 292px; display: flex; flex-direction: column; gap: 20px; padding: 18px 0 12px; border-left: 1px dashed var(--line); }
+.fixed-tag { font-size: 11px; color: var(--dim); letter-spacing: 1px; border: 1px dashed rgba(255,255,255,.2); border-radius: 14px; padding: 4px 0; text-align: center; width: 200px; align-self: center; }
 .pedal.off { filter: grayscale(.7) brightness(.68); }
 .pedal .pname {
   font-size: 16px; font-weight: 700; letter-spacing: .5px; color: #0d0f12;

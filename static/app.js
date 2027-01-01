@@ -24,6 +24,8 @@ const PEDALS = {
   fx1:     { sec: 'fx1',     name: 'FX1',     color: '#3a7fb3', desc: 'MOD 效果' },
   fx2:     { sec: 'fx2',     name: 'FX2',     color: '#3aa3a3', desc: 'MOD 效果' },
   dly:     { sec: 'delay',   name: 'DLY',     color: '#7a5ab3', desc: '延迟' },
+  delay2:  { sec: 'delay2',  name: 'DLY2',    color: '#6a4a93', desc: '第二延迟' },
+  eq:      { sec: 'eq',      name: 'EQ',      color: '#3a6b8a', desc: '均衡' },
   amp:     { sec: 'amp',     name: 'AMP',     color: '#a34f4f', desc: '音箱面板' },
   ns:      { sec: 'ns',      name: 'NS',      color: '#5a8a5a', desc: '降噪' },
   fv:      { sec: null,      name: 'FV',      color: '#8a8a5a', desc: '音量踏板' },
@@ -53,6 +55,8 @@ const PEDAL_KNOBS = {
   reverb: ['TIME', 'EFFECT LEVEL', 'DENSITY'],
   amp: ['GAIN', 'VOLUME', 'BASS', 'MIDDLE', 'TREBLE', 'PRESENCE'],
   ns: ['THRESHOLD', 'RELEASE'],
+  delay2: ['TIME', 'FEEDBACK', 'EFFECT LEVEL', 'DIRECT MIX'],
+  eq: ['LOW GAIN', 'LOW-MID GAIN', 'HIGH-MID GAIN', 'HIGH GAIN', 'LEVEL'],
 };
 
 /* 旋钮参数用途说明 (悬停卡片展示) */
@@ -77,6 +81,7 @@ const PARAM_TIPS = {
   'THRESHOLD': '阈值：只有超过该值的信号才被放行/压缩；降噪中越大越不灵敏。',
   'RELEASE': '释放：信号停止后效果关闭的快慢；越快收尾越干净。',
   'RATE': '速率：调制波动的快慢，合唱/骤音的摆动速度。',
+  'RANGE': '八度范围：上/下八度合成的覆盖区间，决定音色加厚的宽度。',
   'DEPTH': '深度：调制波动的幅度，越大效果越明显。',
   'LEVEL': '电平：该效果输出音量。',
   'SENS': '灵敏度：触弦后效果的触发难易，越小越容易被触发。',
@@ -203,6 +208,8 @@ const BLOCK_TIPS = {
   ns: '降噪：无演奏时把信号“门”住。放链尾 (AMP 后) 拦音箱底噪是出厂默认；拖到链头可拦拾音器哼声（单线圈有意义）。THRESHOLD 定门限——太大误伤尾音，RELEASE 定关门快慢。',
   fv: '音量踏板：实时踏板控制总音量（无远程参数，不上板）。',
   rev: '混响：空间感的最后润色，通常放链尾。TIME 定空间大小，DENSITY 定密度（小板→大厅），EFFECT LEVEL 定湿度。日系轻音色建议低湿度短板混响。',
+  delay2: '第二延迟：引擎内的独立备联延迟单元（固定链位、不参与拖拽排序）。常用来与主延迟组成双延迟声场：主延迟短反馈、它长间隔，后摇音海的另一半。',
+  eq: '均衡：全局音色手术台（固定链位、不参与拖拽排序）。四段增益 + 总电平，用于弥补耳机/场地频响；小幅调整（±5）比大起大落更musical。',
 };
 
 let KNOB_CARD = null;
@@ -404,10 +411,27 @@ function jackEl(label) {
   d.innerHTML = `<div class="ring"></div>${label}`;
   return d;
 }
-function pedalEl(id) {
+/* 单块旋钮列表: ≤6 全上(标准块) / 7~12 全上(大方块) / >12 精选 6(标准块) */
+function knobListFor(id) {
+  const P = PEDALS[id];
+  if (!P.sec) return [];
+  if (P.sec === 'fx1' || P.sec === 'fx2') {
+    const t = secState(P.sec).type, tn = FXP && FXP.types[String(t)];
+    if (tn && tn.token && tn.params.length) {
+      const all = tn.params.map(p => p.n);
+      if (all.length > 12) return (KNOBPICK[tn.token] || all).filter(n => all.includes(n)).slice(0, 6);
+      return all;
+    }
+    return [];
+  }
+  return PEDAL_KNOBS[P.sec] || [];
+}
+
+function pedalEl(id, opts) {
+  opts = opts || {};
   const P = PEDALS[id];
   const el = document.createElement('div');
-  el.className = 'pedal draggable';
+  el.className = 'pedal' + (opts.static ? ' static' : ' draggable');
   el.style.setProperty('--pc', P.color);
   el.dataset.pid = id;
 
@@ -425,7 +449,7 @@ function pedalEl(id) {
   }
   if (id === 'amp') sub = '音箱面板·实验';
 
-  el.innerHTML = `<span class="kbadge">☰</span><span class="led" style="display:none"></span>
+  el.innerHTML = `<span class="kbadge">${opts.static ? '◆' : '☰'}</span><span class="led" style="display:none"></span>
     <span class="pname">${P.name}</span><span class="psub">${sub}</span>`;
 
   /* 单块悬停介绍: 头部区域 (☰/名称/副标) */
@@ -436,16 +460,8 @@ function pedalEl(id) {
 
   /* 旋钮 */
   const knobs = document.createElement('div');
-  let kdef = [];
-  if (P.sec && (P.sec === 'fx1' || P.sec === 'fx2')) {
-    const t = secState(P.sec).type, tn = FXP.types[String(t)];
-    if (tn && tn.token && KNOBPICK[tn.token]) {
-/* 每块统一: 旋钮最多 6 (两行×3), 配固定块高保证一致 */
-      kdef = KNOBPICK[tn.token].filter(n => tn.params.some(p => p.n === n)).slice(0, 6);
-    }
-  } else if (P.sec && PEDAL_KNOBS[P.sec]) {
-    kdef = PEDAL_KNOBS[P.sec];
-  }
+  const kdef = knobListFor(id);   /* >6 个自动转大方块 (4 列网格) */
+  if (kdef.length > 6) el.classList.add('bigbox');
   knobs.className = 'knobs' + (kdef.length === 2 ? ' knobs2' : '');   /* 两旋钮: 左右对称拉开 */
   kdef.forEach(n => {
     const pd = P.sec && normPd(P.sec, n);
@@ -453,8 +469,8 @@ function pedalEl(id) {
   });
   if (knobs.children.length) el.appendChild(knobs);
 
-  /* 脚踏开关 / 常开 */
-  if (P.sec && META.sections[P.sec] && state.sections[P.sec] && state.sections[P.sec].sw !== undefined) {
+  /* 脚踏开关 / 常开 (由 META.has_sw 驱动, 与设备连接状态解耦) */
+  if (P.sec && META.sections[P.sec] && META.sections[P.sec].has_sw) {
     const fs = document.createElement('div');
     const on = secState(P.sec).sw === 1;
     fs.className = 'footsw' + (on ? ' on' : '');
@@ -505,42 +521,51 @@ function renderBoard() {
   const order = order8.filter(p => p !== 'fv');   /* FV 音量踏板无远程参数, 固定链位不再上板 */
   $('#branchChk').checked = !!state.branch;
 
-  /* 序列节点: [dp0] p1 [dp1] p2 ... p8 [dp8]  → 多行排放, 转行处画 SVG 跳线 */
-  /* 行宽预算: 减去内衬(4) + board 左衬(72)/右衬(8); 每行右侧还须留 54px (跳线出线或 OUT) */
+  /* 序列节点: [dp0] p1 [dp1] p2 ... p7 [dp7]  → 多行排放, 转行处画 SVG 跳线 */
+  /* 按实际宽度累计换行: 标准块 238 (200+连接38), 大方块 308 (270+38); DLY2/EQ 立架在板外, 不占此宽度 */
   const avail = $('#boardWrap').clientWidth - 84;
-  let perRow = Math.max(2, Math.floor((avail - 54) / (200 + 38)));
-  while (perRow > 2 && ((8 % perRow) || perRow) * (200 + 38) + 54 > avail) perRow--;  /* 末行含 OUT 也必须放得下, 否则降块数 */
   const rows = [];
   let row = document.createElement('div');
   row.className = 'brow';
-  let inRow = 0, rowIdx = 0, hideHead = false;
+  let inRow = 0, wUsed = 0, hideHead = false;
   function newRow() {
     board.appendChild(row);
     rows.push(row);
     row = document.createElement('div');
     row.className = 'brow';
-    inRow = 0;
-    rowIdx++;
+    inRow = 0; wUsed = 0;
     hideHead = true;   /* 新行首进线交给跳线, dp 只留拖拽占位 */
   }
   const inj = jackEl('IN');
   inj.classList.add('jack-in');   /* 出流悬挂行首外侧, 两行单块 x 起点因此完全对齐 */
   row.appendChild(inj);
   order.forEach((pid, i) => {
-    if (inRow >= perRow) newRow();
+    const unit = knobListFor(pid).length > 6 ? 308 : 238;
+    if (inRow > 0 && wUsed + unit > avail) newRow();   /* 放不下即转行 (每行至少 1 块) */
     const dp = connEl('droppoint' + (hideHead ? ' rowhead' : ''));
     hideHead = false;
     dp.dataset.ins = i;  /* 插入位置 = i (放在此块之前) */
     row.appendChild(dp);
     row.appendChild(pedalEl(pid));
-    inRow++;
+    inRow++; wUsed += unit;
   });
+  if (inRow > 0 && wUsed + 92 > avail) newRow();   /* 末尾 dp+OUT 放不下则提前转行 */
   const dpEnd = connEl('droppoint');
   dpEnd.dataset.ins = order.length;
   row.appendChild(dpEnd);
   row.appendChild(jackEl('OUT'));
   board.appendChild(row);
   rows.push(row);
+
+  /* 右侧立架: EQ / DLY2 (引擎链 blob 无此二块, 固定链位, 不参与拖拽) */
+  const rack = $('#sideRack');
+  rack.innerHTML = '';
+  const tag = document.createElement('div');
+  tag.className = 'fixed-tag';
+  tag.textContent = '固定串联单元 · 不可拖拽';
+  rack.appendChild(tag);
+  ['delay2', 'eq'].forEach(pid => rack.appendChild(pedalEl(pid, { static: true })));
+
   drawWormlines(rows);
 
   const n = (state.verified_orders || []).length;
@@ -885,7 +910,7 @@ function buildSections() {
     const div = document.createElement('div');
     div.className = 'sec'; div.id = 'sec-' + sid;
     const ss = secState(sid);
-    const hasSw = state.sections[sid] && state.sections[sid].sw !== undefined;
+    const hasSw = !!sec.has_sw || (state.sections[sid] && state.sections[sid].sw !== undefined);
     const swOn = ss.sw === 1;
     let html = `<h3><span class="ledsw${swOn ? ' on' : ''}" id="led-${sid}" title="开关"></span>${sec.title}</h3>`;
     if (sec.has_type) {
