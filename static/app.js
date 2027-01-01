@@ -1243,14 +1243,16 @@ async function pollTuner() {
       paintStream(0, false, true);
       return;
     }
-    /* note: 音名编号(0=无法判定); pitch: 0~10000, 5000=准; just: 准音 (BTS tuner_controller 协议)
-       移调: 显示层偏移半音数 (Eb=-3 等); A=参考: 440 之外的显示补偿 */
+    /* note: 音名编号 (BTS getNoteName 约定: num%12 → 音名, 0=C, 4=E; num=0 保留为无法判定);
+       pitch: 0~10000, 5000=准; just: 准音 (BTS tuner_controller 协议)
+       移调: 显示层偏移半音数 (降弦吉他选中对应档, 弦音比标准低, 显示名加回偏移量); A=参考: 440 之外的显示补偿
+       v3.21.2 修复: 旧代码 (note-1)%12 整体低半音 (note=64 显示 D# 而非 E), 与手机调音 App 不一致即此故 */
     const trans = tunerTransVal || 0;
     const ref = parseInt($('#tunerRef').value) || 440;
     const cents = (t.pitch - 5000) / 100 + Math.round(1200 * Math.log2(ref / 440));
-    const note = trans !== 0 ? ((t.note - 1 + trans) % 12 + 12) % 12 + 1 : t.note;
-    $('#tunerNote').textContent = NOTE_NAMES[(note - 1 + 12) % 12];
-    $('#tunerOct').textContent = trans ? `移调${trans > 0 ? '+' + trans : trans}` : 'oct' + (Math.floor((t.note - 1) / 12) - 1);
+    const nn = t.note + trans;
+    $('#tunerNote').textContent = NOTE_NAMES[nn % 12];
+    $('#tunerOct').textContent = trans ? `移调${trans > 0 ? '+' + trans : trans}` : 'oct' + (Math.floor(nn / 12) - 1);
     $('#tunerCents').textContent = t.just ? '● IN TUNE' : ((cents > 0 ? '+' : '') + Math.round(cents) + ' cents ' + (cents > 0 ? '(偏高)' : '(偏低)'));
     paintStream(cents, t.just);
   } catch (e) { /* 断连时静默 */ }
@@ -1260,9 +1262,13 @@ async function pollTuner() {
 function initTunerUI() {
   const host = document.querySelector('#tunerTransSel');
   const opts = [
-    { v: 0, label: '标准 E', color: '#5a6068' }, { v: -3, label: 'Eb (降半音)', color: '#8a6d3a' },
-    { v: -2, label: 'D', color: '#8a6d3a' }, { v: -5, label: 'Bb', color: '#8a6d3a' },
-    { v: 3, label: 'G', color: '#8a6d3a' }, { v: -4, label: 'F', color: '#8a6d3a' }, { v: -9, label: 'C', color: '#8a6d3a' },
+    { v: 0, label: '标准 E', color: '#5a6068' },
+    { v: 1, label: 'Eb (全琴降半音)', color: '#8a6d3a' },
+    { v: 2, label: 'D (全琴降全音)', color: '#8a6d3a' },
+    { v: 4, label: 'C (全琴降大三度)', color: '#8a6d3a' },
+    { v: 6, label: 'Bb (全琴降三全音)', color: '#8a6d3a' },
+    { v: -3, label: 'G (全琴升小三度)', color: '#8a6d3a' },
+    { v: -1, label: 'F (全琴升半音)', color: '#8a6d3a' },
   ];
   pselect(host, { items: opts, value: 0, onPick: v => { tunerTransVal = v; } });
   const ref = $('#tunerRef');
