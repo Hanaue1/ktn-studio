@@ -81,7 +81,16 @@ const PARAM_TIPS = {
   'THRESHOLD': '阈值：只有超过该值的信号才被放行/压缩；降噪中越大越不灵敏。',
   'RELEASE': '释放：信号停止后效果关闭的快慢；越快收尾越干净。',
   'RATE': '速率：调制波动的快慢，合唱/骤音的摆动速度。',
-  'RANGE': '八度范围：上/下八度合成的覆盖区间，决定音色加厚的宽度。',
+  'RANGE': '八度范围：上下八度合成的覆盖区间，决定音色加厚的宽度。',
+  'SOLO': '独奏开关：开启后切换到独奏音色档位。',
+  'POLAR': '极性：滤波器响应方向。',
+  'WAVE': '波形：合成音的振荡波形选择。',
+  'TYPE': '子类型：该效果的内部模式档位。',
+  'PS1:MODE': '移调声 1 模式：移调/固定音阶等工作方式档位。',
+  'PS2:MODE': '移调声 2 模式：第二移调声的工作方式档位。',
+  'VOWEL1': '元音 1：人声模拟的第一元音档位（A/E/I/O/U）。',
+  'VOWEL2': '元音 2：人声模拟的第二元音档位（A/E/I/O/U）。',
+  'SCRIPT': '脚本：复古单块的两个经典版本档位。',
   'DEPTH': '深度：调制波动的幅度，越大效果越明显。',
   'LEVEL': '电平：该效果输出音量。',
   'SENS': '灵敏度：触弦后效果的触发难易，越小越容易被触发。',
@@ -258,36 +267,46 @@ function showPedalCard(el, id, sub, typeInf) {  hideKnobCard();
   KNOB_CARD = card;
 }
 
-/* 两态拨杆开关 (0/1 参数: AUTO WAH MODE 等): 点击切换, 样式如迷你踩钉 */
-function makeToggle(sid, pd) {
+/* 少档位参数 (2~5 档): 分段档位开关, 点击档位切换 */
+function makeSteps(sid, pd) {
   const wrap = document.createElement('div');
-  wrap.className = 'knob tggl';
-  let val = getParam(sid, pd.name, 0) ? 1 : 0;
-  const labs = pd.e && pd.e['0'] && pd.e['1'] ? [pd.e['0'], pd.e['1']] : ['OFF', 'ON'];
-  wrap.innerHTML = `<div class="tgl-track"><div class="tgl-thumb"></div></div>
-    <span class="klab nowrap">${pd.name}</span><span class="kv"></span>`;
-  const kv = wrap.querySelector('.kv'), track = wrap.querySelector('.tgl-track');
-  function paint() {
-    track.classList.toggle('on', val === 1);
-    kv.textContent = labs[val];
-  }
-  paint();
-  wrap.addEventListener('mouseenter', () => showKnobCard(wrap, sid, pd, () => labs[val]));
-  wrap.addEventListener('mouseleave', hideKnobCard);
-  wrap.addEventListener('pointerdown', async e => {
-    if (pd.ro) return;
-    e.stopPropagation(); e.preventDefault();
-    val = val ? 0 : 1;
-    paint();
-    const r = await api('/api/param', { section: sid, param: pd.name, val });
-    if (!r.ok) { val = val ? 0 : 1; paint(); toast('写入失败: ' + (r.err || '未知'), true); return; }
-    updateParamUI(sid, pd.name, val, true);
+  wrap.className = 'knob steps';
+  const min = pd.min, max = pd.max, N = max - min + 1;
+  let val = getParam(sid, pd.name, min);
+  const labels = N === 2 ? ['OFF', 'ON'] : Array.from({ length: N }, (_, i) => String(i + 1));
+  wrap.innerHTML = `<div class="seg"></div><span class="klab nowrap">${pd.name}</span><span class="kv"></span>`;
+  const seg = wrap.querySelector('.seg'), kv = wrap.querySelector('.kv');
+  const segs = [];
+  labels.forEach((lb, i) => {
+    const d = document.createElement('span');
+    d.className = 'segp';
+    d.textContent = lb;
+    seg.appendChild(d);
+    segs.push(d);
+    d.addEventListener('pointerdown', async e => {
+      e.stopPropagation(); e.preventDefault();
+      if (pd.ro) return;
+      const nv = min + i;
+      if (nv === val) return;
+      paint(nv);
+      const r = await api('/api/param', { section: sid, param: pd.name, val: nv });
+      if (!r.ok) { paint(val); toast('写入失败: ' + (r.err || '未知'), true); return; }
+      val = nv;
+      updateParamUI(sid, pd.name, val, true);
+    });
   });
+  function paint(v) {
+    segs.forEach((d, i) => d.classList.toggle('on', min + i === v));
+    kv.textContent = labels[v - min];
+  }
+  paint(val);
+  wrap.addEventListener('mouseenter', () => showKnobCard(wrap, sid, pd, () => labels[val - min]));
+  wrap.addEventListener('mouseleave', hideKnobCard);
   return wrap;
 }
 
 function makeKnob(sid, pd) {
-  if (!pd.ro && pd.min === 0 && pd.max === 1 && !pd.big && ['MODE', 'POLAR', 'WAVE', 'VOICE', 'SCRIPT'].includes(pd.name)) return makeToggle(sid, pd);
+  if (!pd.ro && !pd.big && (pd.max - pd.min) >= 1 && (pd.max - pd.min) <= 4) return makeSteps(sid, pd);
   const wrap = document.createElement('div');
   wrap.className = 'knob' + (pd.ro ? ' ro' : '');
   const min = pd.min, max = pd.max, unit = pd.big ? 'ms' : '';
@@ -1053,6 +1072,7 @@ function buildSections() {
   bb.addEventListener('mouseleave', hideKnobCard);
 })();
 
+let wasConnected = false;
 async function pollStatus() {
   try {
     const s = await api('/api/status');
@@ -1060,6 +1080,8 @@ async function pollStatus() {
     el.textContent = s.status;
     el.className = s.connected ? 'ok' : (s.status.includes('失败') || s.status.includes('未找到') || s.status.includes('缺少') ? 'bad' : '');
     $('#btnConnect').textContent = s.connected ? '已连接' : '连接音箱';
+    if (s.connected && !wasConnected) refresh();   /* 连接成功瞬间同步设备真值, 板面不再停留在默认值 */
+    wasConnected = s.connected;
   } catch (e) { $('#status').textContent = '服务未运行'; }
 }
 setInterval(pollStatus, 3000);
