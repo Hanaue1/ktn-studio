@@ -725,6 +725,7 @@ class Handler(BaseHTTPRequestHandler):
         except OSError: self.send_error(404); return
         self.send_response(200)
         self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(b)))
+        self.send_header('Cache-Control', 'no-cache, must-revalidate')  # 防浏览器缓存旧版 JS/CSS: exe 更新后页面永远拿最新
         self.end_headers(); self.wfile.write(b)
 
     def do_GET(self):
