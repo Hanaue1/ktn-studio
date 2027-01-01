@@ -49,6 +49,7 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .conn::before { content: ''; width: 26px; height: 4px; background: var(--cable); border-radius: 2px; }
 .conn::after { content: ''; border: 6px solid transparent; border-left: 9px solid var(--cable); margin-left: -3px; border-radius: 2px; }
 .conn.droppoint { cursor: pointer; }
+.conn.droppoint.rowhead { visibility: hidden; width: 6px; }  /* 行首预留位: 跳线接管, 不画线 */
 .conn.droppoint.highlight::before, .conn.droppoint.highlight::after { background: var(--acc); border-left-color: var(--acc); }
 .conn.droppoint.highlight::before { box-shadow: 0 0 10px var(--acc); }
 

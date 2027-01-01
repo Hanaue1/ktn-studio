@@ -381,13 +381,15 @@ function renderBoard() {
     inRow = 0;
   }
   row.appendChild(jackEl('IN'));
+  let firstInRow = true;
   order.forEach((pid, i) => {
     if (inRow >= perRow) newRow();
-    const dp = connEl('droppoint');
+    const dp = connEl('droppoint' + (firstInRow && inRow === 0 ? ' rowhead' : ''));
     dp.dataset.ins = i;  /* 插入位置 = i (放在此块之前) */
     row.appendChild(dp);
     row.appendChild(pedalEl(pid));
     inRow++;
+    firstInRow = false;
   });
   const dpEnd = connEl('droppoint');
   dpEnd.dataset.ins = order.length;
@@ -410,7 +412,7 @@ function drawWormlines(rows) {
   const bb = board.getBoundingClientRect();
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'wormlayer');
-  svg.setAttribute('width', Math.max(board.scrollWidth, bb.width));
+  svg.setAttribute('width', Math.max(board.scrollWidth, bb.width) + 28);
   svg.setAttribute('height', board.scrollHeight);
   const NS = 'http://www.w3.org/2000/svg';
   for (let i = 0; i < rows.length - 1; i++) {
@@ -423,7 +425,7 @@ function drawWormlines(rows) {
     const tx = t.left - bb.left - 5, ty = t.top + t.height / 2 - bb.top;       /* 首块左侧中央 */
     const prevBottom = f.bottom - bb.top;             /* 上一行末块底 */
     const lane = (prevBottom + (t.top - bb.top)) / 2;  /* 行间空隙正中, 不穿任何块 */
-    const rightEdge = Math.max(board.scrollWidth, f.right - bb.left) + 14;  /* 面板右缘外 */
+    const rightEdge = Math.max(bb.width, f.right - bb.left) + 20;  /* 面板右缘外 */
     const R = 14;                               /* 转角半径 */
     /* 路径: 末块右端 → 右外 → 下到 lane → 横穿到最左 → 下到 ty → 接入首块 */
     const x1 = rightEdge - R, x2 = R + 2;
