@@ -819,6 +819,7 @@ class Handler(BaseHTTPRequestHandler):
             sid, key, val = body['section'], body['key'], body['val']
             sec = SECTIONS.get(sid)
             if not sec: return {'ok': False}
+            if not DEV_.connected: return {'ok': False, 'err': '设备未连接'}
             if key == 'sw' and sec['sw'] is not None: await DEV_.wr(sec_base(sec) + sec['sw'], [val])
             elif key == 'type' and sec['type'] is not None: await DEV_.wr(sec_base(sec) + sec['type'], [val])
             return {'ok': True}

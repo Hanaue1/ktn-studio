@@ -148,7 +148,8 @@ function updateParamUI(sid, name, val, fromBoard) {
   }
 }
 function updateSwUI(sid, val) {
-  if (state.sections[sid]) state.sections[sid].sw = val;
+  if (!state.sections[sid]) state.sections[sid] = {};   /* 初始化未加载设备状态时也要记住, 否则重绘弹回旧值 */
+  state.sections[sid].sw = val;
   renderBoard();
   const sec = document.querySelector('#sec-' + sid);
   if (sec) {
@@ -158,7 +159,8 @@ function updateSwUI(sid, val) {
   }
 }
 function updateTypeUI(sid, val) {
-  if (state.sections[sid]) state.sections[sid].type = val;
+  if (!state.sections[sid]) state.sections[sid] = {};   /* 同上: 首次切类型不丢状态 */
+  state.sections[sid].type = val;
   renderBoard();
   buildChains();
 }
@@ -426,7 +428,8 @@ function pedalEl(id) {
     fs.onclick = async e => {
       e.stopPropagation();
       const nv = fs.classList.contains('on') ? 0 : 1;
-      await api('/api/section', { section: P.sec, key: 'sw', val: nv });
+      const r = await api('/api/section', { section: P.sec, key: 'sw', val: nv });
+      if (!r.ok) { toast('写入失败: ' + (r.err || '未知'), true); return; }
       updateSwUI(P.sec, nv);
       toast(nv ? `${P.name} 已开启` : `${P.name} 已关闭`);
     };
@@ -447,7 +450,8 @@ function pedalEl(id) {
       value: secState(P.sec).type,
       card: it => typeCardHTML(kind, it.v),
       onPick: async v => {
-        await api('/api/section', { section: P.sec, key: 'type', val: v });
+        const r = await api('/api/section', { section: P.sec, key: 'type', val: v });
+        if (!r.ok) { toast('写入失败: ' + (r.err || '未知'), true); renderBoard(); return; }
         updateTypeUI(P.sec, v);
         buildSections();
         toast(`${P.name} → ${typeNames(kind)[v]}`);
@@ -863,8 +867,10 @@ function buildSections() {
         value: ss.type,
         card: it => typeCardHTML(sec.has_type, it.v),
         onPick: async v => {
-          await api('/api/section', { section: sid, key: 'type', val: v });
-          if (state.sections[sid]) state.sections[sid].type = v;
+          const r = await api('/api/section', { section: sid, key: 'type', val: v });
+          if (!r.ok) { toast('写入失败: ' + (r.err || '未知'), true); return; }
+          if (!state.sections[sid]) state.sections[sid] = {};
+          state.sections[sid].type = v;
           updTypeInfo(sid, sec.has_type, v);
           buildSections(); renderBoard();
           toast('类型已切换');
