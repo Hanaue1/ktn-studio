@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>KTN Studio · KATANA-AIR 效果器板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23e8a33d'/%3E%3Ccircle cx='8' cy='8' r='4' fill='%230e1013'/%3E%3Ccircle cx='8' cy='8' r='1.5' fill='%23e8a33d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>KTN STUDIO<small>KATANA-AIR 效果器板</small></h1>
+  <span id="status">加载中…</span>
+  <span style="flex:1"></span>
+  <label class="branchbox"><input type="checkbox" id="branchChk"> AMP段并行分支(div)</label>
+  <button id="btnConnect" class="primary">连接音箱</button>
+  <button id="btnRefresh">读取状态</button>
+</header>
+
+<div class="wrap">
+
+  <h2 class="bar">效果器链（全部 8 块可拖动 · 引擎实时验证）</h2>
+  <div id="boardWrap"><div id="board"></div></div>
+  <div class="boardhint">
+    全部单块（BOOSTER/FX1/AMP/NS/FV/DLY/FX2/REV）都可拖到任意插入点改变顺序, 放不下一行会自动换行; 松手即写入,
+    <span class="warn">引擎不接受的排列会自动回弹</span>。<span class="exp">实验性</span>:
+    BOOSTER/FX1/REV 的移动与 AMP 面板旋钮已在数据层验证, 音效路由请用耳朵确认。
+    单块上: 旋钮上下拖动调参 · 圆形按钮是开关 · 底部胶囊切换效果类型 (悬停显示复刻原型与肖像图)。
+    <span id="kbInfo"></span>
+  </div>
+
+  <h2 class="bar">预设音色</h2>
+  <div id="presets"></div>
+
+  <details class="advanced">
+    <summary>高级参数面板（链型 blob / 全参数表）</summary>
+    <div id="chainbar"></div>
+    <div class="blobalert" id="chainAlert"></div>
+    <div id="rawline">
+      原始链 blob 直写(20字节hex):
+      <input type="text" id="rawBlob" placeholder="110f05...">
+      <button id="btnRaw">写入</button>
+    </div>
+    <div id="sections"></div>
+  </details>
+
+  <footer>
+    KTN Studio · BLE MIDI 协议逆向 (Model 00000050) · 全部操作写入临时音色, 断电即还原 · 研究档案: D:\Coding\katana-air
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/art.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

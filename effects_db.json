@@ -1,0 +1,102 @@
+{
+  "fx": {
+    "names": ["T.WAH","AUTO WAH","PEDAL WAH","COMP","LIMITER","GRAPHIC EQ","PARAMETRIC EQ","GUITAR SIM","SLOW GEAR","WAVE SYNTH","OCTAVE","PITCH SHIFTER","HARMONIST","AC.PROCESSOR","PHASER","FLANGER","TREMOLO","ROTARY","UNI-V","SLICER","VIBRATO","RING MOD","HUMANIZER","CHORUS","AC.GUITAR SIM","PHASER 90E","FLANGER 117E","CRY WAH","VO WAH","FAT WAH","LIGHT WAH","7STRING WAH","RESO WAH","TONE MODIFY","SUB DELAY","OVERTONE","FEEDBACKER"],
+    "info": {
+      "T.WAH": {"clone": "BOSS T-Wah 触发式哇音", "style": "Funk / Disco 清音切分", "tip": "跟拨弦力度同步开合的哇音，清音+高把位最出味"},
+      "AUTO WAH": {"clone": "BOSS AW-3 Auto Wah", "style": "Funk / R&B", "tip": "时间控制哇音，RATE 快一点就是经典 Funk 鸡叫"},
+      "PEDAL WAH": {"clone": "哇音踏板引擎（子模型见 CRY/VO/FAT）", "style": "Blues Rock / Solo", "tip": "无踏板时可固定 PEDAL POS 模拟半踩位置"},
+      "COMP": {"clone": "BOSS CS-3 Compression Sustainer", "style": "Country / Clean / Funk", "tip": "Sustain 加高音头更平均，清音扫弦必备"},
+      "LIMITER": {"clone": "机架限幅（160D/VTG 风格）", "style": "录音棚 / 高增益", "tip": "比 COMP 更狠地压峰，保护后级不失真"},
+      "GRAPHIC EQ": {"clone": "BOSS GE-7 图形均衡", "style": "全风格修形", "tip": "推 800Hz 出人声中频，推 6.4kHz 出亮边"},
+      "PARAMETRIC EQ": {"clone": "参数均衡（机架风格）", "style": "精准修音色/锯刺耳频点", "tip": "扫频找到糊点再切，比 GEQ 外科手术"},
+      "GUITAR SIM": {"clone": "BOSS AC-3 单双线圈互转模拟", "style": "音色变体", "tip": "S->H 让单线圈变厚，没有琴也能换性格"},
+      "SLOW GEAR": {"clone": "BOSS SG-1 Slow Gear（绝版名机）", "style": "Ambient / 清音 Swell", "tip": "自动音量包络，拨弦变成弦乐般缓起，键鼠党挚爱"},
+      "WAVE SYNTH": {"clone": "BOSS SY-300 类波形合成", "style": "实验 / 电子", "tip": "跟音高走滤波的合成器感，直接做暗黑垫底"},
+      "OCTAVE": {"clone": "BOSS OC-2 / OC-5 Octave", "style": "Blues Rock / Riff 加厚", "tip": "-1 OCT 加 60% 就是经典 Sub Riff，独奏慎用"},
+      "PITCH SHIFTER": {"clone": "BOSS PS-6 类移调", "style": "和声垫 / Drop 调弦模拟", "tip": "PITCH -12 一键降全调"},
+      "HARMONIST": {"clone": "BOSS PS-6 Harmonist 智能和声", "style": "Solo 双音 / 超级和声", "tip": "选 3rd/5th 会跟随调性自动和声，独奏瞬间史诗"},
+      "AC.PROCESSOR": {"clone": "木吉他处理链（BOSS AD 类）", "style": "木吉他模拟", "tip": "插电琴出木声，配合 BODY 旋钮控制箱体感"},
+      "PHASER": {"clone": "BOSS PH-3 Phaser（4/8/12级/Bi相位）", "style": "Funk / Classic Rock / Stoner", "tip": "12Stage 慢速 = 70s 太空合唱感"},
+      "FLANGER": {"clone": "BOSS BF-3 Flanger", "style": "Alt / Punk / 太空感", "tip": "高 REGEN 慢速是经典 Jet 飞机起飞"},
+      "TREMOLO": {"clone": "BOSS TR-2 Tremolo", "style": "Surf / 独立民谣", "tip": "清音 + 快速 TREMOLO = 60s 复古舞曲"},
+      "ROTARY": {"clone": "Leslie 旋转喇叭模拟", "style": "Blues / 复古风琴感", "tip": "慢速旋转 = SRV 那种 3D 摆动感"},
+      "UNI-V": {"clone": "Uni-Vibe（Jimi / Trower 经典）", "style": "Psychedelic / Blues Rock", "tip": "配合 CRUNCH 档，Little Wing 就是它"},
+      "SLICER": {"clone": "BOSS SL-20 Slicer（节奏切片）", "style": "电子 / DJ / 实验", "tip": "把持续音切成节奏型，一个人的舞曲伴奏"},
+      "VIBRATO": {"clone": "BOSS VB-2 Vibrato", "style": "Surf / Lo-fi", "tip": "音高抖动（不同于 TREMOLO 的音量抖动）"},
+      "RING MOD": {"clone": "环行调制（MA-RM 类金属铃）", "style": "工业 / 实验噪音", "tip": "INTELLIGENT 模式跟调性走才可用 music 化"},
+      "HUMANIZER": {"clone": "BOSS HR-2 Humanizer 元音合唱", "style": "Talk-box 平替 / Funk", "tip": "AUTO 模式选 e-o 元音，自动说话感"},
+      "CHORUS": {"clone": "BOSS CE-2 Chorus Ensemble", "style": "80s / 清音流行 / Post-punk", "tip": "LOW/HIGH 双通道分别调，HIGH 多一点更 80s"},
+      "AC.GUITAR SIM": {"clone": "木吉他琴体模拟（AG-125 类）", "style": "电转木", "tip": "颈拾音器+这个=录音木声"},
+      "PHASER 90E": {"clone": "MXR Phase 90 复刻（E=复刻版）", "style": "Classic Rock / Van Halen", "tip": "SCRIPT 关=现代版亮，开=74 脚踏版复古"},
+      "FLANGER 117E": {"clone": "MXR Flanger 复刻机架版", "style": "70s 录音棚", "tip": "窄 RANGE + 中速 = Heart Barracuda"},
+      "CRY WAH": {"clone": "Dunlop Cry Baby GCB95 复刻", "style": "Blues / Hard Rock", "tip": "所有哇音的标准答案"},
+      "VO WAH": {"clone": "Vox V847 复刻", "style": "Brit Rock / 60s", "tip": "比 CRY 更尖锐亮一点，英伦味"},
+      "FAT WAH": {"clone": "改良厚底哇音驱动型", "style": "Funk Metal", "tip": "低频不塌，高增益下比传统哇音稳"},
+      "LIGHT WAH": {"clone": "轻量宽频哇音", "style": "清音琶音 / 氛围", "tip": "扫弦打底用，不抢主音"},
+      "7STRING WAH": {"clone": "七弦/低音域优化哇音", "style": "Djent / 低音吉他", "tip": "低至 B 弦依然有效果"},
+      "RESO WAH": {"clone": "共鸣尖峰哇音（带自激）", "style": "实验 / 工业", "tip": "Q 值极高，能出假回馈哨音"},
+      "TONE MODIFY": {"clone": "音色整形 EQ（隐藏效果）", "style": "全风格修声", "tip": "隐藏槽33：整体亮暗与身体感微调，比面板 EQ 好用"},
+      "SUB DELAY": {"clone": "子延迟/镶边延迟（隐藏效果）", "style": "Ambient 打底", "tip": "隐藏槽34：极短延迟做声音加厚，听不出回声"},
+      "OVERTONE": {"clone": "泛音加厚器（隐藏效果）", "style": "独奏加厚/氛围", "tip": "隐藏槽35：起伏泛音层，清音和声感，你耳测过"},
+      "FEEDBACKER": {"clone": "BOSS FB-2 类人工回馈（隐藏效果）", "style": "Solo 啸叫", "tip": "隐藏槽36：长音自动上扬啸叫，你耳测过"}
+    }
+  },
+  "booster": {
+    "names": ["MID BOOST","CLEAN BOOST","TREBLE BOOST","CRUNCH OD","NATURAL OD","WARM OD","FAT DS","METAL DS","OCT FUZZ","BLUES DRIVE","OVERDRIVE","T-SCREAM","TURBO OD","DISTORTION","RAT","GUV DS","DST+","METAL ZONE","60s FUZZ","MUFF FUZZ","HM-2","METAL CORE","CENTA OD"],
+    "info": {
+      "MID BOOST": {"clone": "Mid Boost 中频推进", "style": "Solo 切入 / 老英伦", "tip": "不开失真只推中频，唱歌位置"},
+      "CLEAN BOOST": {"clone": "Pure Booster 纯净提升", "style": "Solo 音量补偿", "tip": "零染色推音量，链最长时的救星"},
+      "TREBLE BOOST": {"clone": "Rangemaster 类高频推进（May/Priest 祖传）", "style": "70s Hard Rock", "tip": "配 CRUNCH 音箱=深紫既视感"},
+      "CRUNCH OD": {"clone": "轻碎过载（BOSS 风格）", "style": "节奏轻失真", "tip": "清音推一步的力度"},
+      "NATURAL OD": {"clone": "自然过渡载（SD-1 轻态近亲）", "style": "Blues / Pop", "tip": "最不出错的轻过载"},
+      "WARM OD": {"clone": "温暖蜡质过载", "style": "Blues / 复古", "tip": "高频圆，单线圈琴友好"},
+      "FAT DS": {"clone": "厚底失真", "style": "Grunge / Riff", "tip": "低频保留好的中等失真"},
+      "METAL DS": {"clone": "BOSS MD-2 Mega Distortion", "style": "Nu-Metal / Drop 调弦", "tip": "底噪有点大，配 NS 用"},
+      "OCT FUZZ": {"clone": "Octavia 八度法兹（Hendrix 火箭）", "style": "Psychedelic", "tip": "solo 顶把位 octave 上翻，火星味"},
+      "BLUES DRIVE": {"clone": "BOSS BD-2 Blues Driver", "style": "Blues / Indie", "tip": "退到 1/3 音量=玻璃丝碎；全开=咆哮"},
+      "OVERDRIVE": {"clone": "BOSS OD-1（过载鼻祖复刻）", "style": "Classic Rock", "tip": "不对称削波元祖，温吞厚黑"},
+      "T-SCREAM": {"clone": "Ibanez TS-808/TS9 Tube Screamer", "style": "Blues / 推高增益", "tip": "GAIN 低 LEVEL 高=推金属箱的标准姿势"},
+      "TURBO OD": {"clone": "BOSS OD-2 Turbo OverDrive", "style": "90s Rock", "tip": "Turbo 档=突突中频"},
+      "DISTORTION": {"clone": "BOSS DS-1 Distortion", "style": "Alt / Punk / 初学者启蒙", "tip": "Kurt 和 Steve Vai 都用过的白菜神物"},
+      "RAT": {"clone": "Pro Co RAT", "style": "Punk / Grunge / Post-punk", "tip": "Filter 反向拧，中频咬人"},
+      "GUV DS": {"clone": "Marshall Guv'nor", "style": "Brit Rock", "tip": "英式墙推中频，配音量后置"},
+      "DST+": {"clone": "MXR Distortion+", "style": "Classic Rock / 早期金属", "tip": "Randy Rhoads 选择，配 MXR Phaser 就是 81 君"},
+      "METAL ZONE": {"clone": "BOSS MT-2 Metal Zone", "style": "金属全覆盖", "tip": "中频双段是关键：挖 500Hz 推 3k，链锯音"},
+      "60s FUZZ": {"clone": "Dallas-Arbiter Fuzz Face（Jimi 原配）", "style": "60s Psychedelic", "tip": "清音+它=Purple Haze；琴音量要全开"},
+      "MUFF FUZZ": {"clone": "Electro-Harmonix Big Muff", "style": "Shoegaze / Stoner / Gilmour", "tip": "墙音标准答案，配 SUSTAIN 拉满"},
+      "HM-2": {"clone": "BOSS HM-2 Heavy Metal（瑞典死亡之王）", "style": "Entombed / D-beat /Swedeath", "tip": "全旋钮拉满就是 Chainsaw，别怕难听"},
+      "METAL CORE": {"clone": "BOSS ML-2 Metal Core", "style": "Metalcore / 低调弦", "tip": "比 HM-2 现代紧实，低阻尼感"},
+      "CENTA OD": {"clone": "Klon Centaur（独角兽过载）", "style": "清音加厚 / 高档 Solo", "tip": "GAIN 低=最贵透明提升；万金油顶点"}
+    }
+  },
+  "delay": {
+    "names": ["DIGITAL","ANALOG","TAPE ECHO","REVERSE","MODULATE","SDE-3000","PAN"],
+    "info": {
+      "DIGITAL": {"clone": "BOSS DD 系数字延迟", "style": "全风格", "tip": "极干净的回声，现代感"},
+      "ANALOG": {"clone": "BOSS DM-2 Analog Delay", "style": "复古摇滚", "tip": "回声会逐渐变暗，温暖的尾巴"},
+      "TAPE ECHO": {"clone": "Roland RE-201 Space Echo", "style": "Dub / Ambient / 复古", "tip": "磁带抖动感，REPEAT 拉满会自激打卷"},
+      "REVERSE": {"clone": "倒放延迟", "style": "实验 / 氛围", "tip": "回声倒着走，音墙前奏神器"},
+      "MODULATE": {"clone": "调制延迟（DD 系 Warp）", "style": "Ambient / 后摇", "tip": "回声带合唱微晃，永不过时"},
+      "SDE-3000": {"clone": "Roland SDE-3000 机架延迟（80s 录音棚）", "style": "The Edge / 80s", "tip": "数字味但厚，U2 八分音符 dotted 就是它"},
+      "PAN": {"clone": "左右摆动延迟", "style": "立体声场景", "tip": "回声左右交替甩"}
+    }
+  },
+  "reverb": {
+    "names": ["ROOM","HALL","PLATE","SPRING","MODULATE"],
+    "info": {
+      "ROOM": {"clone": "房间混响", "style": "日常打底", "tip": "加空间不加尾巴"},
+      "HALL": {"clone": "大厅混响", "style": "Ballad / 氛围", "tip": "大尾巴 Slow 歌"},
+      "PLATE": {"clone": "板式混响", "style": "录音棚人声感", "tip": "顺滑密度高，Solo 加身位"},
+      "SPRING": {"clone": "弹簧混响（电子管后级祖传）", "style": "Surf / Country / 复古", "tip": "拨一下琴弦的 boing 就是它"},
+      "MODULATE": {"clone": "调制混响", "style": "Ambient / 后摇", "tip": "尾巴带合唱，垫底神器"}
+    }
+  },
+  "dly2": {
+    "names": ["DIGITAL","ANALOG","TAPE ECHO","REVERSE","MODULATE","SDE-3000","PAN","ROOM","HALL","PLATE","SPRING","MODULATE"],
+    "info": {
+      "DIGITAL": {"clone": "第二延迟：数字", "style": "配合 REVERB 模式", "tip": "DLY2+REVERB 模式=延迟混响同跑"},
+      "ROOM": {"clone": "第二段装混响：房间", "style": "双混响氛围", "tip": "7-11 号是混响型"}
+    }
+  }
+}
+

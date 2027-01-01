@@ -1,0 +1,612 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+KTN Studio —— BOSS KATANA-AIR 调音台 (深色 Web UI)
+====================================================
+启动:  python ktn_studio.py     → 自动打开 http://127.0.0.1:8230
+说明:  BLE 参数层直控, 不碰固件, 断电即还原官方状态
+       需要 bleak:  pip install bleak
+"""
+import sys, io, os, json, asyncio, threading, time, webbrowser
+try:
+    _old_stdout = sys.stdout
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+except Exception:
+    pass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+# ---------------- BLE 协议层 ----------------
+MODEL = bytes([0x00, 0x00, 0x00, 0x50]); DEV = 0x00
+CH_MIDI = '7772e5db-3868-4112-a1a9-f2669d106bf3'
+try:
+    from bleak import BleakClient, BleakScanner
+    HAS_BLEAK = True
+except ImportError:
+    HAS_BLEAK = False
+
+def checksum(p): return (128 - sum(p)) & 0x7F
+
+def rol(cmd, addr, payload):
+    a = bytes(addr); d = bytes(payload)
+    return bytes([0xF0, 0x41, DEV]) + MODEL + bytes([cmd]) + a + d + bytes([checksum(a + d)]) + bytes([0xF7])
+
+def midi_wrap(msg):
+    t = int(time.time() * 1000) & 0x7F
+    payload = msg[1:-1]
+    if not payload:
+        return [bytes([0x80 | t, 0x80 | t, 0xF0, 0x80 | t, 0xF7])]
+    out, first, i, chunk = [], True, 0, 17
+    while True:
+        part = payload[i:i+chunk]; i += chunk
+        last = i >= len(payload)
+        pkt = bytearray([0x80 | t, 0x80 | t])
+        if first: pkt.append(0xF0); first = False
+        pkt += part
+        if last: pkt += bytes([0x80 | t, 0xF7])
+        out.append(bytes(pkt))
+        if last: return out
+
+class FrameAsm:
+    def __init__(self): self.buf = bytearray(); self.in_syx = False
+    def feed(self, d):
+        frames = []
+        i = 1 if (d and d[0] & 0x80) else 0
+        while i < len(d):
+            b = d[i]; nxt = d[i+1] if i+1 < len(d) else None
+            if self.in_syx:
+                if b == 0xF7:
+                    frames.append(bytes([0xF0]) + bytes(self.buf)); self.buf = bytearray(); self.in_syx = False; i += 1; continue
+                if b < 0x80:
+                    while i < len(d) and d[i] < 0x80: self.buf.append(d[i]); i += 1
+                    continue
+                if nxt is not None and (nxt & 0x80): i += 1; continue
+                i += 1; continue
+            if (b & 0x80) and nxt is not None and (nxt & 0x80) and b != 0xF7: i += 1; continue
+            if b == 0xF0: self.in_syx = True; i += 1; continue
+            if b >= 0x80: i += 1; i += 2 if (b < 0xC0 or b >= 0xE0) else 1; continue
+            i += 1
+        return frames
+
+def parse(frame):
+    if frame and frame[-1] == 0xF7: frame = frame[:-1]
+    if len(frame) < 12 or frame[1] != 0x41: return None
+    return {'cmd': frame[7], 'addr': frame[8:12], 'data': frame[12:-1], 'ok': checksum(frame[8:-1]) == frame[-1]}
+
+# ---------------- 设备会话 ----------------
+class Device:
+    def __init__(self):
+        self.loop = None; self.client = None; self.fq = None
+        self.connected = False; self.status = '未连接'; self.mac = None
+
+    async def connect(self, mac=None):
+        if not HAS_BLEAK:
+            self.status = '缺少 bleak 库: pip install bleak'; return False
+        try:
+            if mac is None:
+                mac = None
+                await asyncio.sleep(0.3)  # WinRT 栈冷却
+                devs = await BleakScanner.discover(timeout=12)
+                for d in devs:
+                    if d.name and 'KATANA' in d.name.upper() and 'MIDI' in d.name.upper():
+                        mac = d.address; break
+                if mac is None:
+                    for d in devs:
+                        if d.name and 'KATANA' in d.name.upper():
+                            mac = d.address; break
+                if mac is None:
+                    self.status = '未找到 KATANA-AIR (确认音箱开机 / 手机App未占用蓝牙)'
+                    return False
+            self.mac = mac
+            # 连接重试 (WinRT 偶发 E_ABORT)
+            last = None
+            for attempt in range(3):
+                try:
+                    self.client = BleakClient(mac, timeout=15.0)
+                    await self.client.connect()
+                    break
+                except Exception as e:
+                    last = e
+                    await asyncio.sleep(1.2)
+            else:
+                raise last or RuntimeError('connect failed')
+            self.asm = FrameAsm()
+            self.fq = asyncio.Queue()
+            await self.client.start_notify(CH_MIDI, self._on_rx)
+            await self._send(rol(0x12, [0x7F, 0, 0, 1], [0x01]))
+            await asyncio.sleep(0.3)
+            ok = await self.rq(0x60000000, 0x10, wait=0.5)
+            if ok is None:
+                await self._send(rol(0x12, [0x7F, 0, 0, 1], [0x01]))
+                await asyncio.sleep(0.5)
+                ok = await self.rq(0x60000000, 0x10, wait=0.6)
+                if ok is None:
+                    self.status = '已连接但设备无应答'; return False
+            self.connected = True
+            self.status = '已连接 %s' % mac
+            return True
+        except Exception as e:
+            self.connected = False
+            self.status = '连接失败: %s' % str(e)[:80]
+            return False
+
+    def _on_rx(self, s, d):
+        for f in self.asm.feed(bytes(d)):
+            self.fq.put_nowait(f)
+
+    async def _send(self, msg):
+        if not self.client or not self.client.is_connected:
+            self.connected = False
+            self.status = '连接已断开'
+            raise RuntimeError('设备未连接')
+        for p in midi_wrap(msg):
+            try:
+                await self.client.write_gatt_char(CH_MIDI, p, response=False)
+            except Exception:
+                await asyncio.sleep(0.06)
+                await self.client.write_gatt_char(CH_MIDI, p, response=True)
+
+    async def rq(self, addr, size, wait=0.4, tries=3):
+        if self.fq is None or not self.client or not self.client.is_connected:
+            raise RuntimeError('设备未连接')
+        a = [0x60, (addr >> 16) & 0x7F, (addr >> 8) & 0x7F, addr & 0x7F]
+        sz = [0, 0, (size >> 8) & 0x7F, size & 0x7F]
+        for _ in range(tries):
+            while not self.fq.empty():
+                try: self.fq.get_nowait()
+                except asyncio.QueueEmpty: break
+            await self._send(rol(0x11, a, sz))
+            t0 = time.time()
+            while time.time() - t0 < wait:
+                try:
+                    f = await asyncio.wait_for(self.fq.get(), timeout=0.05)
+                    r = parse(f)
+                    if r and r['cmd'] == 0x12 and bytes(r['addr']) == bytes(a):
+                        return r['data']
+                except asyncio.TimeoutError:
+                    pass
+        return None
+
+    async def wr(self, addr, data):
+        a = [0x60, (addr >> 16) & 0x7F, (addr >> 8) & 0x7F, addr & 0x7F]
+        await self._send(rol(0x12, a, list(data)))
+
+DEV_ = Device()
+
+# ---------------- 参数模型 (raw = 显示值 - min) ----------------
+CHAIN_BLOBS = {
+    'default': ('出厂默认: 延迟在音箱前(重复音染色)', bytes([0x11,0x0f,0x05,0x07,0x06,0x02,0x0d,0x0c,0x04,0x01,0x08,0x09,0x0e,0x12,0x00,0x03,0x0b,0x0a,0x13,0x10])),
+    'late':    ('延迟后置: 重复音干净(Loop 接法)',     bytes([0x11,0x0f,0x05,0x02,0x0d,0x0c,0x04,0x01,0x07,0x06,0x08,0x09,0x0e,0x12,0x00,0x03,0x0b,0x0a,0x13,0x10])),
+    'div':     ('并行分支: 音箱段走支路',               bytes([0x11,0x0f,0x05,0x04,0x02,0x0d,0x0c,0x01,0x07,0x06,0x08,0x09,0x0e,0x12,0x00,0x03,0x0b,0x0a,0x13,0x10])),
+    'q1':      ('出厂 Q1 槽链型(另类排序)',             bytes([0x05,0x00,0x0b,0x0f,0x01,0x11,0x02,0x0d,0x12,0x03,0x0e,0x13,0x04,0x0c,0x06,0x07,0x08,0x0a,0x09,0x10])),
+}
+
+P = lambda n, a, mn, mx, tag=None: {'name': n, 'addr': a, 'min': mn, 'max': mx, 'tag': tag}
+BASE_PATCH = 0x60000000
+BASE_SYS = 0x00000000
+SECTIONS = {
+    'booster': {'title': 'BOOSTER · 前级过载', 'sw': 0x030, 'type': 0x031, 'types': 'booster', 'params': [
+        P('DRIVE', 0x032, 0, 120), P('BOTTOM', 0x033, -50, 50), P('TONE', 0x034, -50, 50),
+        P('SOLO', 0x035, 0, 1), P('SOLO LEVEL', 0x036, 0, 100),
+        P('EFFECT LEVEL', 0x037, 0, 100), P('DIRECT MIX', 0x038, 0, 100)]},
+    'fx1': {'title': 'FX1 · MOD 效果', 'sw': 0x140, 'type': 0x141, 'types': 'fx', 'params': [], 'dynamic': True},
+    'fx2': {'title': 'FX2 · 第二 MOD 效果', 'sw': 0x34C, 'type': 0x34D, 'types': 'fx', 'params': [], 'dynamic': True},
+    'amp': {'title': 'AMP · 音箱面板(实时)', 'sw': None, 'type': None, 'types': None, 'base': BASE_SYS, 'sys': True, 'params': [
+        P('GAIN', 0x421, 0, 100), P('VOLUME', 0x422, 0, 100), P('BASS', 0x423, 0, 100),
+        P('MIDDLE', 0x424, 0, 100), P('TREBLE', 0x425, 0, 100), P('PRESENCE', 0x426, 0, 100)]},
+    'delay': {'title': 'DELAY · 延迟', 'sw': 0x560, 'type': 0x561, 'types': 'delay', 'params': [
+        P('TIME', 0x562, 0, 2000, 'two7'), P('FEEDBACK', 0x564, 0, 100), P('HIGH CUT', 0x565, 0, 14),
+        P('EFFECT LEVEL', 0x566, 0, 120), P('DIRECT MIX', 0x567, 0, 100)]},
+    'reverb': {'title': 'REVERB · 混响', 'sw': 0x610, 'type': 0x611, 'types': 'reverb', 'params': [
+        P('TIME', 0x612, 0, 100), P('DENSITY', 0x617, 0, 10),
+        P('EFFECT LEVEL', 0x618, 0, 100), P('DIRECT MIX', 0x619, 0, 100)]},
+    'delay2': {'title': 'DELAY2 · 第二延迟(可装混响)', 'sw': 0x104E, 'type': 0x104F, 'types': 'dly2', 'params': [
+        P('TIME', 0x1050, 0, 2000, 'two7'), P('FEEDBACK', 0x1052, 0, 100),
+        P('EFFECT LEVEL', 0x1054, 0, 120), P('DIRECT MIX', 0x1055, 0, 100)]},
+    'eq': {'title': 'EQ · 均衡', 'sw': 0x130, 'type': None, 'types': None, 'params': [
+        P('LOW GAIN', 0x132, -20, 20), P('LOW-MID GAIN', 0x135, -20, 20),
+        P('HIGH-MID GAIN', 0x138, -20, 20), P('HIGH GAIN', 0x139, -20, 20), P('LEVEL', 0x13B, -20, 20)]},
+    'ns': {'title': 'NS · 降噪', 'sw': 0x663, 'type': None, 'types': None, 'params': [
+        P('THRESHOLD', 0x664, 0, 100), P('RELEASE', 0x665, 0, 100)]},
+}
+
+def sec_base(sec):
+    return sec.get('base', BASE_PATCH)
+
+# AMP 面板 0x423(BASS) 被引擎单字节保护: 改用区域读, BASS 标记只读
+SECTIONS['amp']['region'] = (0x420, 10)
+SECTIONS['amp']['params'] = [dict(p, ro=(p['name'] == 'BASS')) for p in SECTIONS['amp']['params']]
+
+# ---- FX 按类型参数表 (从 BTS address_map 解析) ----
+# 类型 id → 参数段 token; 33-36 隐藏效果参数地址未知
+TYPE_TOKEN = {i: t for i, t in enumerate(
+    ['TWAH', 'AWAH', 'SUBWAH', 'ADCOMP', 'LIMITER', 'GEQ', 'PEQ', 'GTRSIM', 'SLOWGEAR', 'WAVESYN',
+     'OCTAVE', 'PITCHSHIFT', 'HARMONIST', 'ACPROCESS', 'PHASER', 'FLANGER', 'TREMOLO', 'ROTARY', 'UNI',
+     'SLICER', 'VIBRATO', 'RINGMOD', 'HUMANIZER', '2x2CHORUS', 'ACSIM', 'PH90E', 'FL117E'])}
+for _i in range(27, 33):
+    TYPE_TOKEN[_i] = 'SUBWAH'   # CRY/VO/FAT/LIGHT/7STRING/RESO WAH 复用 SUBWAH 段
+HIDDEN_FX = {33: 'TONE MODIFY', 34: 'SUB DELAY', 35: 'OVERTONE', 36: 'FEEDBACKER'}
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+
+def _build_fx_tables():
+    am = json.load(open(os.path.join(ROOT, 'address_map.json'), encoding='utf-8'))
+    tables = {}
+    for sid in ('fx1', 'fx2'):
+        per = {}
+        for it in am[sid.upper()]:
+            parts = it['key'].split('_')
+            tok, nm = parts[2], it['name']
+            if tok in ('SW', 'FXTYPE') or not nm:
+                continue
+            per.setdefault(tok, []).append({'name': nm, 'addr': it['addr'], 'min': it['min'], 'max': it['max'],
+                                            'big': it['size'] == 'INTEGER2x7'})
+        tables[sid] = per
+    # EVH 段按地址拆成 PH90E (SCRIPT+SPEED) 与 FL117E (MANUAL/WIDTH/SPEED/REGEN)
+    for sid in ('fx1', 'fx2'):
+        evh = tables[sid].pop('EVH', [])
+        evh.sort(key=lambda x: x['addr'])
+        tables[sid]['PH90E'] = evh[:2]
+        tables[sid]['FL117E'] = evh[2:]
+    return tables
+
+FX_TABLES = _build_fx_tables()
+
+def fx_params(sid, type_idx):
+    tok = TYPE_TOKEN.get(type_idx)
+    if tok is None:
+        return []
+    return FX_TABLES[sid].get(tok, [])
+
+ENUM_OPTS = {
+    'TWAH': {'MODE': ['DOWN', 'UP']},
+    'AWAH': {'MODE': ['DOWN', 'UP']},
+    'SUBWAH': {'TYPE': ['CRY WAH', 'VO WAH', 'FAT WAH', 'LIGHT WAH', '7STRING WAH', 'RESO WAH']},
+    'ADCOMP': {'TYPE': ['BOSS COMP', 'HI-BAND', 'LIGHT', 'D-COMP', 'ORANGE', 'FAT', 'MILD']},
+    'LIMITER': {'TYPE': ['BOSS LIMITER', 'RACK 160D', 'VTG RACK U']},
+    'GTRSIM': {'TYPE': ['S→H', 'H→S', 'H→半音', 'S→HOLLOW', 'H→HOLLOW', 'S→AC', 'H→AC', 'PIEZO→AC']},
+    'WAVESYN': {'WAVE': ['SAW', 'SQUARE']},
+    'PITCHSHIFT': {'VOICE': ['1VOICE', '2VOICE']},
+    'HARMONIST': {'VOICE': ['1VOICE', '2VOICE']},
+    'ACPROCESS': {'TYPE': ['SMALL', 'MEDIUM', 'BRIGHT', 'POWER']},
+    'PHASER': {'TYPE': ['4STAGE', '8STAGE', '12STAGE', 'BiPHASE']},
+    'RINGMOD': {'MODE': ['NORMAL', 'INTELLIGENT']},
+    'HUMANIZER': {'MODE': ['PICKING', 'AUTO'], 'VOWEL1': ['A', 'E', 'I', 'O', 'U'], 'VOWEL2': ['A', 'E', 'I', 'O', 'U']},
+    'PH90E': {'SCRIPT': ['BLOCK', 'SCRIPT']},
+}
+CHAIN_ADDR = 0x60000720
+NAME_ADDR = 0x60000000
+
+# ---- 链序编码器 v2 (8 块全部可动; 20字节blob, 引擎回读验证) ----
+# blob = 11 [0f 05] HEAD… A(至FV) [04|01] B TAIL(含rev = 固定尾; rev被移动时从TAIL去除)
+BLOCK_BYTE = {'booster': 0x0F, 'fx1': 0x05, 'amp': 0x02, 'ns': 0x0D, 'fv': 0x0C, 'dly': 0x07, 'fx2': 0x06, 'rev': 0x09}
+BLOCK_NAME = {v: k for k, v in BLOCK_BYTE.items()}
+ALL8 = sorted(BLOCK_BYTE)
+TAILNODES = [0x08, 0x09, 0x0E, 0x12, 0x00, 0x03, 0x0B, 0x0A, 0x13, 0x10]
+ROOT = os.path.dirname(os.path.abspath(__file__))
+KB_PATH = os.path.join(ROOT, 'grammar_kb.json')
+
+def encode_order(order, branch=False):
+    """order: 8 块完整排列 [booster,fx1,amp,ns,fv,dly,fx2,rev]"""
+    if sorted(order) != ALL8:
+        return None
+    head = [0x11]
+    seq = list(order)
+    if seq[0] == 'booster' and seq[1] == 'fx1':
+        head += [0x0F, 0x05]
+        seq = seq[2:]
+    rev_in_tail = seq[-1] == 'rev'
+    if rev_in_tail:
+        seq = seq[:-1]
+    L = [BLOCK_BYTE[x] for x in seq]
+    cut = L.index(0x0C) + 1 if 0x0C in L else len(L)
+    A, B = L[:cut], L[cut:]
+    if branch:
+        blob = head + [0x04] + A + [0x01] + B
+    else:
+        blob = head + A + [0x04, 0x01] + B
+    tail = [t for t in TAILNODES if not (t == 0x09 and not rev_in_tail)]
+    blob += tail
+    return blob if len(blob) == 20 else None
+
+def decode_blob(blob20):
+    """20字节 blob → (order8, branch); 无法解析返回 (None, None)"""
+    b = list(blob20)
+    if len(b) < 20 or b[0] != 0x11:
+        return None, None
+    i, head = 1, []
+    while i < 20 and b[i] in (0x0F, 0x05):
+        head.append(BLOCK_NAME[b[i]])
+        i += 1
+    if i >= 20:
+        return None, None
+    if b[i] == 0x04:
+        branch = True
+        try:
+            j = b.index(0x01, i)
+        except ValueError:
+            return None, None
+        A, rest = b[i + 1:j], b[j + 1:]
+    else:
+        branch = False
+        k = i
+        while k < 20 and not (b[k] == 0x04 and k + 1 < 20 and b[k + 1] == 0x01):
+            k += 1
+        if k >= 20:
+            return None, None
+        A, rest = b[i:k], b[k + 2:]
+    seq = head + [BLOCK_NAME[x] for x in A if x in BLOCK_NAME]
+    for x in rest:
+        if x in BLOCK_NAME:
+            seq.append(BLOCK_NAME[x])
+        else:
+            break
+    if 'rev' not in seq:
+        seq.append('rev')
+    if sorted(seq) != ALL8:
+        return None, None
+    return seq, branch
+
+def kb_load():
+    try: return json.load(open(KB_PATH, encoding='utf-8'))
+    except Exception: return {'verified': []}
+
+def kb_save(e):
+    kb = kb_load()
+    entry = {'order': e['order'], 'branch': e.get('branch', False), 'blob': e['blob'], 'ts': time.strftime('%Y-%m-%d %H:%M:%S')}
+    kb['verified'] = [v for v in kb['verified'] if not (v['order'] == entry['order'] and v['branch'] == entry['branch'])]
+    kb['verified'].append(entry)
+    json.dump(kb, open(KB_PATH, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+
+# ---------------- 预设 ----------------
+PRESETS = {
+    '玻璃清音 · 泛音海':   {'chain': 'late',   'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 33},
+        'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 480, 'FEEDBACK': 35, 'EFFECT LEVEL': 45}},
+        'reverb': {'sw': 1, 'type': 4, 'p': {'TIME': 60, 'EFFECT LEVEL': 40}}, 'ns': {'sw': 0}},
+    '布鲁斯酒吧':           {'chain': 'default', 'booster': {'sw': 1, 'type': 10, 'p': {'DRIVE': 45, 'TONE': 10, 'EFFECT LEVEL': 55}},
+        'fx1': {'sw': 1, 'type': 3}, 'delay': {'sw': 1, 'type': 1, 'p': {'TIME': 350, 'FEEDBACK': 20, 'EFFECT LEVEL': 25}},
+        'reverb': {'sw': 1, 'type': 0, 'p': {'TIME': 30, 'EFFECT LEVEL': 30}}, 'ns': {'sw': 0}},
+    '英伦独立 · 合唱墙':   {'chain': 'late',   'booster': {'sw': 1, 'type': 14, 'p': {'DRIVE': 60, 'TONE': 5, 'EFFECT LEVEL': 60}},
+        'fx1': {'sw': 1, 'type': 23}, 'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 420, 'FEEDBACK': 40, 'EFFECT LEVEL': 40}},
+        'reverb': {'sw': 1, 'type': 1, 'p': {'TIME': 55, 'EFFECT LEVEL': 45}}},
+    '瑞典死亡 · 链锯':     {'chain': 'default', 'booster': {'sw': 1, 'type': 20, 'p': {'DRIVE': 100, 'TONE': 60, 'EFFECT LEVEL': 70}},
+        'fx1': {'sw': 0}, 'delay': {'sw': 0}, 'reverb': {'sw': 0},
+        'ns': {'sw': 1, 'p': {'THRESHOLD': 55, 'RELEASE': 30}}},
+    '后摇音海 · 双延迟':   {'chain': 'late',   'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 25},
+        'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 560, 'FEEDBACK': 55, 'EFFECT LEVEL': 55}},
+        'delay2': {'sw': 1, 'type': 6, 'p': {'TIME': 840, 'FEEDBACK': 40, 'EFFECT LEVEL': 40}},
+        'reverb': {'sw': 1, 'type': 4, 'p': {'TIME': 85, 'DENSITY': 8, 'EFFECT LEVEL': 50}}},
+    '独奏英雄 · 和声啸叫': {'chain': 'late',   'booster': {'sw': 1, 'type': 11, 'p': {'DRIVE': 70, 'TONE': 15, 'EFFECT LEVEL': 65}},
+        'fx1': {'sw': 1, 'type': 12}, 'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 450, 'FEEDBACK': 30, 'EFFECT LEVEL': 35}},
+        'reverb': {'sw': 1, 'type': 2, 'p': {'TIME': 35, 'EFFECT LEVEL': 30}}},
+    'Funk 鸡叫':           {'chain': 'default', 'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 1},
+        'delay': {'sw': 0}, 'reverb': {'sw': 1, 'type': 0, 'p': {'TIME': 20, 'EFFECT LEVEL': 20}}},
+    '氛围神器 · 慢起音墙': {'chain': 'late',   'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 8},
+        'delay': {'sw': 1, 'type': 4, 'p': {'TIME': 700, 'FEEDBACK': 60, 'EFFECT LEVEL': 50}},
+        'reverb': {'sw': 1, 'type': 4, 'p': {'TIME': 90, 'DENSITY': 9, 'EFFECT LEVEL': 55}}},
+}
+
+async def apply_preset(name):
+    pr = PRESETS.get(name)
+    if not pr: return {'ok': False, 'err': 'no preset'}
+    if 'chain' in pr:
+        await DEV_.wr(CHAIN_ADDR, list(CHAIN_BLOBS[pr['chain']][1]))
+        await asyncio.sleep(0.15)
+    for sid, cfg in pr.items():
+        if sid == 'chain' or sid not in SECTIONS: continue
+        sec = SECTIONS[sid]
+        if 'sw' in cfg: await DEV_.wr(0x60000000 + sec['sw'], [cfg['sw']])
+        if 'type' in cfg and sec['type'] is not None: await DEV_.wr(0x60000000 + sec['type'], [cfg['type']])
+        for pn, pv in cfg.get('p', {}).items():
+            for pd in sec['params']:
+                if pd['name'] == pn:
+                    if pd['tag'] == 'two7':
+                        await DEV_.wr(0x60000000 + pd['addr'], [(pv >> 7) & 0x7F, pv & 0x7F])
+                    else:
+                        await DEV_.wr(0x60000000 + pd['addr'], [(pv - pd['min']) & 0x7F])
+                    break
+        await asyncio.sleep(0.04)
+    return {'ok': True, 'applied': name}
+
+# ---------------- HTTP ----------------
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def _json(self, obj, code=200):
+        b = json.dumps(obj, ensure_ascii=False).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _file(self, path, ctype):
+        try: b = open(path, 'rb').read()
+        except OSError: self.send_error(404); return
+        self.send_response(200)
+        self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(b)))
+        self.end_headers(); self.wfile.write(b)
+
+    def do_GET(self):
+        try:
+            if self.path in ('/', '/index.html'): self._file(os.path.join(ROOT, 'static', 'index.html'), 'text/html; charset=utf-8')
+            elif self.path == '/app.js': self._file(os.path.join(ROOT, 'static', 'app.js'), 'text/javascript; charset=utf-8')
+            elif self.path == '/art.js': self._file(os.path.join(ROOT, 'static', 'art.js'), 'text/javascript; charset=utf-8')
+            elif self.path == '/style.css': self._file(os.path.join(ROOT, 'static', 'style.css'), 'text/css; charset=utf-8')
+            elif self.path == '/api/db': self._file(os.path.join(ROOT, 'effects_db.json'), 'application/json; charset=utf-8')
+            elif self.path == '/api/meta':
+                self._json({'sections': {k: {'title': v['title'], 'has_type': v['types'], 'params': v['params'], 'dynamic': bool(v.get('dynamic')), 'sys': bool(v.get('sys'))} for k, v in SECTIONS.items()},
+                            'chains': {k: v[0] for k, v in CHAIN_BLOBS.items()},
+                            'presets': {k: {'desc': v.get('chain', '')} for k, v in PRESETS.items()}})
+            elif self.path == '/api/fxparams':
+                types = {}
+                for i in range(37):
+                    tok = TYPE_TOKEN.get(i)
+                    types[str(i)] = {'token': tok, 'hidden': HIDDEN_FX.get(i),
+                                     'params': [{'n': p['name'], 'min': p['min'], 'max': p['max'], 'big': p['big']} for p in FX_TABLES['fx1'].get(tok, [])] if tok else []}
+                self._json({'types': types, 'enums': ENUM_OPTS})
+            elif self.path == '/api/status':
+                self._json({'connected': DEV_.connected, 'status': DEV_.status, 'mac': DEV_.mac, 'bleak': HAS_BLEAK})
+            elif self.path == '/api/grammar':
+                self._json(kb_load())
+            elif self.path == '/api/state':
+                if not DEV_.connected:
+                    self._json({'error': '设备未连接'}, 200)
+                else:
+                    self._json(run_async(read_state()))
+            else: self.send_error(404)
+        except Exception as e:
+            try: self._json({'error': str(e)[:120]}, 200)
+            except Exception: pass
+
+    def do_POST(self):
+        ln = int(self.headers.get('Content-Length') or 0)
+        try: body = json.loads(self.rfile.read(ln) or b'{}')
+        except Exception: body = {}
+        try: r = run_async(self._post(self.path, body)); self._json(r)
+        except Exception as e: self._json({'ok': False, 'err': str(e)[:200]}, 200)
+
+    async def _post(self, path, body):
+        if path == '/api/rawread':
+            addr, ln = int(body['addr'], 16) if isinstance(body.get('addr'), str) else int(body.get('addr', 0)), int(body.get('len', 1))
+            d = await DEV_.rq(addr, ln, wait=0.45, tries=2)
+            return {'ok': d is not None, 'addr': '%08X' % addr, 'data': bytes(d).hex() if d else ''}
+        if path == '/api/rawwrite':
+            addr = int(body['addr'], 16) if isinstance(body.get('addr'), str) else int(body.get('addr', 0))
+            data = bytes.fromhex(body.get('data', ''))
+            if not data: return {'ok': False, 'err': 'no data'}
+            await DEV_.wr(addr, list(data))
+            await asyncio.sleep(0.3)
+            back = await DEV_.rq(addr, len(data), wait=0.4, tries=2)
+            return {'ok': back is not None and bytes(back[:len(data)]) == data, 'back': bytes(back).hex() if back else ''}
+        if path == '/api/connect':
+            ok = await DEV_.connect(body.get('mac'))
+            return {'ok': ok, 'status': DEV_.status}
+        if path == '/api/chain_order':
+            order = list(body.get('order') or [])
+            branch = bool(body.get('branch', False))
+            if len(order) == 5:   # 旧版 5 块 API 兼容
+                order = ['booster', 'fx1'] + order + ['rev']
+            if sorted(order) != ALL8:
+                return {'ok': False, 'err': 'order 须为 8 块完整排列'}
+            prev = await DEV_.rq(CHAIN_ADDR, 0x15, wait=0.45, tries=2)
+            prev20 = bytes(prev[:20]) if prev else None
+            blob = encode_order(order, branch)
+            await DEV_.wr(CHAIN_ADDR, blob)
+            await asyncio.sleep(0.45)
+            back = await DEV_.rq(CHAIN_ADDR, 0x15, wait=0.5, tries=2)
+            if back and bytes(back[:20]) == bytes(blob):
+                kb = kb_load()
+                first = not any(v['order'] == order and v['branch'] == branch for v in kb['verified'])
+                kb_save({'order': order, 'branch': branch, 'blob': bytes(blob).hex()})
+                return {'ok': True, 'order': order, 'branch': branch, 'blob': bytes(blob).hex(),
+                        'first_verified': first}
+            # 引擎拒绝: 回滚
+            if prev20:
+                await DEV_.wr(CHAIN_ADDR, list(prev20))
+                await asyncio.sleep(0.3)
+            return {'ok': False, 'err': '引擎未接受该顺序(已回滚)', 'back': back.hex() if back else ''}
+        if path == '/api/chain':
+            name = body.get('chain')
+            blob = CHAIN_BLOBS.get(name, (None, bytes.fromhex(body.get('raw', '')) if body.get('raw') else None))[1] if name else (bytes.fromhex(body['raw']) if body.get('raw') else None)
+            if not blob or len(blob) != 20: return {'ok': False, 'err': 'bad chain'}
+            await DEV_.wr(CHAIN_ADDR, list(blob))
+            await asyncio.sleep(0.4)
+            back = await DEV_.rq(CHAIN_ADDR, 0x15, wait=0.5)
+            return {'ok': back is not None and bytes(back[:20]) == blob[:20], 'back': back.hex() if back else ''}
+        if path == '/api/param':
+            sid, pname, val = body['section'], body['param'], body['val']
+            sec = SECTIONS.get(sid)
+            if not sec: return {'ok': False}
+            params = sec['params']
+            if sec.get('dynamic'):
+                ty = await DEV_.rq(BASE_PATCH + sec['type'], 1, wait=0.35, tries=2)
+                params = fx_params(sid, ty[0]) if ty else []
+            base = sec_base(sec)
+            for pd in params:
+                if pd['name'] != pname:
+                    continue
+                if pd.get('ro'):
+                    return {'ok': False, 'err': '%s 地址只读' % pname}
+                if pd.get('tag') == 'two7' or pd.get('big'):
+                    await DEV_.wr(base + pd['addr'], [(val >> 7) & 0x7F, val & 0x7F])
+                else:
+                    await DEV_.wr(base + pd['addr'], [(val - pd['min']) & 0x7F])
+                return {'ok': True}
+            return {'ok': False, 'err': 'param not found: %s' % pname}
+        if path == '/api/section':
+            sid, key, val = body['section'], body['key'], body['val']
+            sec = SECTIONS.get(sid)
+            if not sec: return {'ok': False}
+            if key == 'sw' and sec['sw'] is not None: await DEV_.wr(sec_base(sec) + sec['sw'], [val])
+            elif key == 'type' and sec['type'] is not None: await DEV_.wr(sec_base(sec) + sec['type'], [val])
+            return {'ok': True}
+        if path == '/api/preset':
+            return await apply_preset(body.get('name'))
+        return {'ok': False, 'err': 'unknown'}
+
+async def read_state():
+    out = {'sections': {}}
+    nm = await DEV_.rq(NAME_ADDR, 0x10, wait=0.45, tries=2)
+    out['name'] = nm.decode('ascii', 'replace').strip() if nm else '?'
+    blob = await DEV_.rq(CHAIN_ADDR, 0x15, wait=0.45, tries=2)
+    if blob:
+        b20 = bytes(blob[:20])
+        out['chain'] = b20.hex()
+        out['chain_name'] = next((k for k, v in CHAIN_BLOBS.items() if b20 == v[1]), 'custom')
+        order, branch = decode_blob(b20)
+        if order:
+            out['order'] = order; out['branch'] = branch
+        kb = kb_load()
+        out['verified_orders'] = ['|'.join(v['order']) + ('|div' if v['branch'] else '') for v in kb['verified']]
+    for sid, sec in SECTIONS.items():
+        d = {}
+        base = sec_base(sec)
+        if sec['sw'] is not None:
+            sw = await DEV_.rq(base + sec['sw'], 1, wait=0.3)
+            d['sw'] = sw[0] if sw else None
+        if sec['type'] is not None:
+            ty = await DEV_.rq(base + sec['type'], 1, wait=0.3)
+            d['type'] = ty[0] if ty else None
+        params = sec['params']
+        if sec.get('dynamic') and d.get('type') is not None:
+            params = fx_params(sid, d['type'])
+        pv = {}
+        if sec.get('region'):
+            ra, rl = sec['region']
+            data = await DEV_.rq(base + ra, rl, wait=0.4, tries=2)
+            if data:
+                for pd in params:
+                    off = pd['addr'] - ra
+                    if 0 <= off < len(data):
+                        pv[pd['name']] = data[off] + pd['min']
+        else:
+            for pd in params:
+                if pd.get('tag') == 'two7' or pd.get('big'):
+                    raw = await DEV_.rq(base + pd['addr'], 2, wait=0.3)
+                    if raw and len(raw) >= 2: pv[pd['name']] = (raw[0] << 7) | raw[1]
+                else:
+                    raw = await DEV_.rq(base + pd['addr'], 1, wait=0.3)
+                    if raw: pv[pd['name']] = raw[0] + pd['min']
+        d['p'] = pv
+        out['sections'][sid] = d
+    return out
+
+def run_async(coro):
+    if DEV_.loop is None:
+        DEV_.loop = asyncio.new_event_loop()
+        threading.Thread(target=DEV_.loop.run_forever, daemon=True).start()
+    return asyncio.run_coroutine_threadsafe(coro, DEV_.loop).result(timeout=40)
+
+def main():
+    port = 8230
+    httpd = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    print('=' * 52)
+    print('  KTN Studio  ·  KATANA-AIR 调音台')
+    print('  http://127.0.0.1:%d   (Ctrl+C 退出)' % port)
+    print('=' * 52)
+    webbrowser.open('http://127.0.0.1:%d' % port)
+    try: httpd.serve_forever()
+    except KeyboardInterrupt: pass
+
+if __name__ == '__main__':
+    main()
