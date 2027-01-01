@@ -45,10 +45,11 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .brow { display: flex; align-items: center; min-height: 240px; position: relative; }
 .brow + .brow { margin-top: 4px; }
 .pedal.bigbox { height: 360px; }  /* 高度与标准块统一, 参数多只加宽 */
-.pedal.bigbox .knobs { grid-template-columns: repeat(4, 58px); justify-content: center; }
+.pedal.bigbox .knobs { justify-content: center; }
+.pedal.bigbox.b3 { width: 200px; }
+.pedal.bigbox.b3 .knobs { grid-template-columns: repeat(3, 58px); }
 .pedal.bigbox.b4 { width: 285px; height: 360px; }
-.pedal.bigbox.b6 { width: 408px; height: 360px; }
-.pedal.bigbox.b6 .knobs { grid-template-columns: repeat(6, 58px); }
+.pedal.bigbox.b4 .knobs { grid-template-columns: repeat(4, 58px); }
 .pedal.bigbox.b8 { width: 531px; height: 360px; }
 .pedal.bigbox.b8 .knobs { grid-template-columns: repeat(8, 58px); }
 .pedal.dense .knobs { gap: 1px 2px !important; }
@@ -106,13 +107,14 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .t-opt { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 6px 0 10px; font-size: 12px; color: var(--dim); }
 .t-opt select, .t-opt input { background: #101317; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; width: 64px; font-size: 12px; }
 .t-opt select { width: 108px; }
+#tunerTransSel { margin: 12px auto 2px; }   /* 移调下拉 (host 即胶囊本体): 水平居中 */
 #tunerTransSel .psel { margin-top: 0; }   /* 移调下拉复用单块胶囊风格 */
 .slidl { display: flex; align-items: center; gap: 8px; }
 .slidl input[type=range] { width: 110px; }
 .slidl output { color: var(--acc2); font-family: Consolas, monospace; min-width: 30px; text-align: right; }
 .btn-center { display: block; margin: 0 auto; }
 .ptool.center { text-align: center; }
-.ptool.center .m-row.c, .ptool.center .m-sub.c, .ptool.center div[class=m-] { justify-content: center; }
+.ptool.center h3 { text-align: left; }   /* 节拍器标题与调音器一致靠左 */
 .m-row.c, .m-sub.c { justify-content: center; }
 /* 节拍器: 大数字 + 滑杆± + 圆点拍位 + 拍号± + 重音/定时 + 细分 + 测速 */
 .m-bpm { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
@@ -194,7 +196,9 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 
 /* 分享码 */
 #shareBlock { padding: 0 0 6px; }
-#taShare { width: 100%; max-width: 720px; box-sizing: border-box; background: #16191f; color: var(--txt); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 11px; font-family: Consolas, monospace; resize: vertical; }
+#taShare { width: 100%; max-width: 720px; box-sizing: border-box; background: #16191f; color: var(--txt); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 12px; font-family: Consolas, monospace; resize: vertical; line-height: 1.5; outline: none; }
+#taShare:focus { border-color: var(--acc); box-shadow: 0 0 0 2px rgba(232,163,61,.18); }
+#taShare::placeholder { color: #565c66; font-family: inherit; }
 .share-btns { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 
 .knob .klab.nowrap { white-space: nowrap; max-width: none; min-height: 13px; }  /* 开关类标签单行 (THRESHOLD 等也有充足空间时单行) */

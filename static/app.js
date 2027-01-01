@@ -479,11 +479,15 @@ function knobListFor(id) {
   return [...all.filter(n => !isStep(n)), ...all.filter(isStep)];
 }
 /* 大方块列数: 参数多则优先加宽而非拉长 */
-function bigboxCols(n) { return n <= 8 ? 4 : n <= 24 ? 6 : 8; }
+function bigboxCols(n) {
+  let c = 3;
+  while (c < 8 && Math.ceil(n / c) > 3) c = c === 3 ? 4 : 8;
+  return Math.min(c, 8);
+}
 function pedalUnitW(id) {
   const n = knobListFor(id).length;
   if (n <= 6) return 238;                      /* 标准块 200 + 连接 38 */
-  const w = { 4: 285, 6: 408, 8: 531 }[bigboxCols(n)] || 285;
+  const w = { 3: 200, 4: 285, 8: 531 }[bigboxCols(n)] || 285;
   return w + 38;
 }
 
@@ -518,26 +522,20 @@ function pedalEl(id, opts) {
     x.addEventListener('mouseleave', hideKnobCard);
   });
 
-  /* 旋钮与滑杆分区: 滑杆带置于块顶 (副标下、旋钮上, 左对齐), 旋钮网格整齐; 高度统一只加宽 */
+  /* 旋钮+滑杆同一网格: 滑杆排最前 (最上最左), 旋钮随后 — 同行混排不额外占高, 参数多时以列数适配 */
   const kdef = knobListFor(id);
   const isStepName = n => { const pd = P.sec && normPd(P.sec, n); return pd && !pd.ro && !pd.big && (pd.max - pd.min) >= 1 && (pd.max - pd.min) <= 8; };
-  const knobNames = kdef.filter(n => !isStepName(n));
   const stepNames = kdef.filter(isStepName);
+  const knobNames = kdef.filter(n => !isStepName(n));
   const total = kdef.length;
-  /* 列数在 4/6/8 间自适应: 保证 360px 高度内装下全部控件; >20 控件启用密排 (小旋钮) */
-  let cols = 4;
-  while (cols < 8 && Math.ceil(total / cols) > 3) cols += 2;
-  if (cols >= 8 && Math.ceil(total / cols) > 3) el.classList.add('dense');   /* 密排: mini 旋钮 */
-  if (total > 6) el.classList.add('bigbox', 'b' + cols);
-  if (stepNames.length) {
-    el.classList.add('hasfaders');
-    const fs = document.createElement('div');
-    fs.className = 'faders';
-    stepNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) fs.appendChild(makeKnob(P.sec, pd)); });
-    el.appendChild(fs);   /* 块顶: 名称/副标之后 */
-  }
+  /* 列数自适应: 360px 内容高 (约 3 排普通控件), 放不下则升 4/8 列, 再不行密排 */
+  let cols = 3;
+  while (cols < 8 && Math.ceil(total / cols) > 3) cols = cols === 3 ? 4 : cols + 4;
+  if (Math.ceil(total / cols) > 3) el.classList.add('dense');   /* 密排: mini 旋钮 */
+  if (total > 6 || cols > 3) el.classList.add('bigbox', 'b' + cols);
   const knobs = document.createElement('div');
-  knobs.className = 'knobs' + (knobNames.length === 2 && !stepNames.length ? ' knobs2' : '');
+  knobs.className = 'knobs';
+  stepNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });   /* 滑杆最左 */
   knobNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });
   if (knobs.children.length) el.appendChild(knobs);
 
@@ -1249,6 +1247,23 @@ function initMetro() {
       subdivision = parseInt(b.dataset.v);
       if (metro) restartMetro();
     };
+    /* 细分悬停说明卡 (与应用卡片同风格) */
+    const SUB_TIPS = { 1: '四分音符：每拍响一次，标准节拍。', 2: '八分音符：每拍响两次，训练半拍稳定度。', 3: '三连音：每拍均分三响，适合 swing/布鲁斯律动练习。', 4: '十六分音符：每拍响四次，高精度颗粒感训练。', 6: '附点：每拍按 长-短 切分（1:0.5 比例），训练附点节奏。' };
+    b.addEventListener('mouseenter', () => {
+      hideKnobCard();
+      const card = document.createElement('div');
+      card.className = 'kcard';
+      card.innerHTML = `<h4>细分 · ${b.textContent}</h4><div class="cl">${SUB_TIPS[b.dataset.v]}</div><div class="tp">点击切换细分模式，节拍运行时即时生效</div>`;
+      document.body.appendChild(card);
+      const r = b.getBoundingClientRect();
+      const cw = 220, ch = card.offsetHeight || 90;
+      let x = Math.max(8, Math.min(r.left + r.width / 2 - cw / 2, innerWidth - cw - 8));
+      let y = r.top - ch - 8;
+      if (y < 8) y = r.bottom + 8;
+      card.style.left = x + 'px'; card.style.top = y + 'px';
+      KNOB_CARD = card;
+    });
+    b.addEventListener('mouseleave', hideKnobCard);
   });
   $id('#metroTimer').onchange = e => { $id('#metroMinSlider').disabled = !e.target.checked; };
   $id('#metroMinSlider').oninput = e => {
