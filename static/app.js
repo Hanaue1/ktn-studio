@@ -479,29 +479,52 @@ $('#branchChk').onchange = async e => {
   if (!ok) e.target.checked = !nb;
 };
 
-/* ---------- 预设 ---------- */
-function presetDesc(n) {
-  return {
-    '玻璃清音 · 泛音海': 'TONE MODIFY + 调制延迟 + 混响 (后置链)', '布鲁斯酒吧': 'OD-1 过载 + 模拟延迟 + 房间混响',
-    '英伦独立 · 合唱墙': 'DS-1 + CE-2 合唱 + 长延迟 (后置)', '瑞典死亡 · 链锯': 'HM-2 全开 + 强降噪',
-    '后摇音海 · 双延迟': '调制延迟×2 交错 + 大混响', '独奏英雄 · 和声啸叫': 'T-SCREAM + HARMONIST 和声',
-    'Funk 鸡叫': 'AUTO WAH 快速率', '氛围神器 · 慢起音墙': 'SLOW GEAR + 倒放延迟',
-  }[n] || '';
-}
+/* ---------- 预设: 音乐人 → 歌曲 ---------- */
+let curArtist = null;
+let artistSelRef = null;
 function buildPresets() {
   const bar = $('#presets');
   bar.innerHTML = '';
-  for (const [name] of Object.entries(META.presets)) {
+  /* 音乐人选择行 */
+  const top = document.createElement('div');
+  top.style.cssText = 'display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap';
+  const lab = document.createElement('span');
+  lab.style.cssText = 'font-size:12.5px;color:var(--dim)';
+  lab.textContent = '音乐人：';
+  const host = document.createElement('div');
+  host.style.cssText = 'width:230px';
+  top.appendChild(lab);
+  top.appendChild(host);
+  if (!curArtist) curArtist = Object.keys(META.presets)[0];
+  artistSelRef = pselect(host, {
+    items: Object.keys(META.presets).map(a => ({ v: a, label: a, color: '#8a6d3a' })),
+    value: curArtist,
+    onPick: v => { curArtist = v; buildSongCards(); },
+  });
+  bar.appendChild(top);
+  /* 歌曲卡片区 */
+  const grid = document.createElement('div');
+  grid.id = 'songGrid';
+  grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px';
+  bar.appendChild(grid);
+  buildSongCards();
+}
+function buildSongCards() {
+  const grid = $('#songGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const songs = (META.presets[curArtist] || {});
+  for (const [song, desc] of Object.entries(songs)) {
     const d = document.createElement('div');
     d.className = 'pbtn';
-    d.innerHTML = `<b>${name}</b><span>${presetDesc(name)}</span>`;
+    d.innerHTML = `<b>${song}</b><span>${desc || ''}</span>`;
     d.onclick = async () => {
-      toast('正在写入预设: ' + name + ' …');
-      const r = await api('/api/preset', { name });
-      if (r.ok) { toast('预设已写入 ✓ 弹琴试听 (断电还原)'); refresh(); }
+      toast('正在写入预设: ' + curArtist + ' · ' + song);
+      const r = await api('/api/preset', { artist: curArtist, song });
+      if (r.ok) { toast('已写入: ' + song + ' ✓ 弹琴试听 (断电还原)'); refresh(); }
       else toast('预设失败: ' + (r.err || ''), true);
     };
-    bar.appendChild(d);
+    grid.appendChild(d);
   }
 }
 

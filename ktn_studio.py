@@ -359,36 +359,164 @@ def kb_save(e):
     kb['verified'].append(entry)
     json.dump(kb, open(KB_PATH, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
-# ---------------- 预设 ----------------
-PRESETS = {
-    '玻璃清音 · 泛音海':   {'chain': 'late',   'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 33},
-        'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 480, 'FEEDBACK': 35, 'EFFECT LEVEL': 45}},
-        'reverb': {'sw': 1, 'type': 4, 'p': {'TIME': 60, 'EFFECT LEVEL': 40}}, 'ns': {'sw': 0}},
-    '布鲁斯酒吧':           {'chain': 'default', 'booster': {'sw': 1, 'type': 10, 'p': {'DRIVE': 45, 'TONE': 10, 'EFFECT LEVEL': 55}},
-        'fx1': {'sw': 1, 'type': 3}, 'delay': {'sw': 1, 'type': 1, 'p': {'TIME': 350, 'FEEDBACK': 20, 'EFFECT LEVEL': 25}},
-        'reverb': {'sw': 1, 'type': 0, 'p': {'TIME': 30, 'EFFECT LEVEL': 30}}, 'ns': {'sw': 0}},
-    '英伦独立 · 合唱墙':   {'chain': 'late',   'booster': {'sw': 1, 'type': 14, 'p': {'DRIVE': 60, 'TONE': 5, 'EFFECT LEVEL': 60}},
-        'fx1': {'sw': 1, 'type': 23}, 'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 420, 'FEEDBACK': 40, 'EFFECT LEVEL': 40}},
-        'reverb': {'sw': 1, 'type': 1, 'p': {'TIME': 55, 'EFFECT LEVEL': 45}}},
-    '瑞典死亡 · 链锯':     {'chain': 'default', 'booster': {'sw': 1, 'type': 20, 'p': {'DRIVE': 100, 'TONE': 60, 'EFFECT LEVEL': 70}},
-        'fx1': {'sw': 0}, 'delay': {'sw': 0}, 'reverb': {'sw': 0},
-        'ns': {'sw': 1, 'p': {'THRESHOLD': 55, 'RELEASE': 30}}},
-    '后摇音海 · 双延迟':   {'chain': 'late',   'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 25},
-        'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 560, 'FEEDBACK': 55, 'EFFECT LEVEL': 55}},
-        'delay2': {'sw': 1, 'type': 6, 'p': {'TIME': 840, 'FEEDBACK': 40, 'EFFECT LEVEL': 40}},
-        'reverb': {'sw': 1, 'type': 4, 'p': {'TIME': 85, 'DENSITY': 8, 'EFFECT LEVEL': 50}}},
-    '独奏英雄 · 和声啸叫': {'chain': 'late',   'booster': {'sw': 1, 'type': 11, 'p': {'DRIVE': 70, 'TONE': 15, 'EFFECT LEVEL': 65}},
-        'fx1': {'sw': 1, 'type': 12}, 'delay': {'sw': 1, 'type': 5, 'p': {'TIME': 450, 'FEEDBACK': 30, 'EFFECT LEVEL': 35}},
-        'reverb': {'sw': 1, 'type': 2, 'p': {'TIME': 35, 'EFFECT LEVEL': 30}}},
-    'Funk 鸡叫':           {'chain': 'default', 'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 1},
-        'delay': {'sw': 0}, 'reverb': {'sw': 1, 'type': 0, 'p': {'TIME': 20, 'EFFECT LEVEL': 20}}},
-    '氛围神器 · 慢起音墙': {'chain': 'late',   'booster': {'sw': 0}, 'fx1': {'sw': 1, 'type': 8},
-        'delay': {'sw': 1, 'type': 4, 'p': {'TIME': 700, 'FEEDBACK': 60, 'EFFECT LEVEL': 50}},
-        'reverb': {'sw': 1, 'type': 4, 'p': {'TIME': 90, 'DENSITY': 9, 'EFFECT LEVEL': 55}}},
+# ---------------- 预设 (音乐人 → 歌曲 两级结构) ----------------
+def _PB(chain, booster=None, fx1=None, fx2=None, delay=None, delay2=None, reverb=None, ns=None, eq=None):
+    p = {'chain': chain}
+    for k, v in dict(booster=booster, fx1=fx1, fx2=fx2, delay=delay, delay2=delay2, reverb=reverb, ns=ns, eq=eq).items():
+        if v is not None:
+            p[k] = v
+    return p
+
+PRESETS = {  # {音乐人: {歌曲: preset}}
+'经典音色': {
+    '玻璃清音 · 泛音海': _PB('late', fx1={'sw': 1, 'type': 33},
+        delay={'sw': 1, 'type': 5, 'p': {'TIME': 480, 'FEEDBACK': 35, 'EFFECT LEVEL': 45}},
+        reverb={'sw': 1, 'type': 4, 'p': {'TIME': 60, 'EFFECT LEVEL': 40}}, ns={'sw': 0}),
+    '布鲁斯酒吧': _PB('default', booster={'sw': 1, 'type': 9, 'p': {'DRIVE': 45, 'TONE': 10, 'EFFECT LEVEL': 55}},
+        fx1={'sw': 1, 'type': 3}, delay={'sw': 1, 'type': 1, 'p': {'TIME': 350, 'FEEDBACK': 20, 'EFFECT LEVEL': 25}},
+        reverb={'sw': 1, 'type': 0, 'p': {'TIME': 30, 'EFFECT LEVEL': 30}}, ns={'sw': 0}),
+    '英伦独立 · 合唱墙': _PB('late', booster={'sw': 1, 'type': 12, 'p': {'DRIVE': 60, 'TONE': 5, 'EFFECT LEVEL': 60}},
+        fx1={'sw': 1, 'type': 23}, delay={'sw': 1, 'type': 5, 'p': {'TIME': 420, 'FEEDBACK': 40, 'EFFECT LEVEL': 40}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 55, 'EFFECT LEVEL': 45}}),
+    '瑞典死亡 · 链锯': _PB('default', booster={'sw': 1, 'type': 19, 'p': {'DRIVE': 100, 'TONE': 60, 'EFFECT LEVEL': 70}},
+        fx1={'sw': 0}, delay={'sw': 0}, reverb={'sw': 0}, ns={'sw': 1, 'p': {'THRESHOLD': 55, 'RELEASE': 30}}),
+    '后摇音海 · 双延迟': _PB('late', fx1={'sw': 1, 'type': 25},
+        delay={'sw': 1, 'type': 5, 'p': {'TIME': 560, 'FEEDBACK': 55, 'EFFECT LEVEL': 55}},
+        delay2={'sw': 1, 'type': 6, 'p': {'TIME': 840, 'FEEDBACK': 40, 'EFFECT LEVEL': 40}},
+        reverb={'sw': 1, 'type': 4, 'p': {'TIME': 85, 'DENSITY': 8, 'EFFECT LEVEL': 50}}),
+    '独奏英雄 · 和声啸叫': _PB('late', booster={'sw': 1, 'type': 10, 'p': {'DRIVE': 70, 'TONE': 15, 'EFFECT LEVEL': 65}},
+        fx1={'sw': 1, 'type': 12}, delay={'sw': 1, 'type': 5, 'p': {'TIME': 450, 'FEEDBACK': 30, 'EFFECT LEVEL': 35}},
+        reverb={'sw': 1, 'type': 2, 'p': {'TIME': 35, 'EFFECT LEVEL': 30}}),
+    'Funk 鸡叫': _PB('default', fx1={'sw': 1, 'type': 1}, delay={'sw': 0},
+        reverb={'sw': 1, 'type': 0, 'p': {'TIME': 20, 'EFFECT LEVEL': 20}}),
+    '氛围神器 · 慢起音墙': _PB('late', fx1={'sw': 1, 'type': 8},
+        delay={'sw': 1, 'type': 4, 'p': {'TIME': 700, 'FEEDBACK': 60, 'EFFECT LEVEL': 50}},
+        reverb={'sw': 1, 'type': 4, 'p': {'TIME': 90, 'DENSITY': 9, 'EFFECT LEVEL': 55}}),
+},
+'ヨルシカ (夜鹿)': {
+    'だから僕は音楽を辞めた': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 23, 'p': {'LOW RATE': 45, 'LOW DEPTH': 22, 'HIGH DEPTH': 28, 'HIGH LEVEL': 60}},
+        delay={'sw': 1, 'type': 0, 'p': {'TIME': 400, 'FEEDBACK': 22, 'EFFECT LEVEL': 28}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 55, 'EFFECT LEVEL': 45}}, ns={'sw': 0}),
+    '言って。': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 18, 'HIGH DEPTH': 24, 'HIGH LEVEL': 55}},
+        delay={'sw': 1, 'type': 4, 'p': {'TIME': 480, 'FEEDBACK': 28, 'EFFECT LEVEL': 32}},
+        reverb={'sw': 1, 'type': 4, 'p': {'TIME': 70, 'EFFECT LEVEL': 48}}, ns={'sw': 0}),
+},
+'ずっと真夜中でいいのに。': {
+    '秒針を噛む': _PB('default', booster={'sw': 1, 'type': 2, 'p': {'DRIVE': 55, 'TONE': 5, 'EFFECT LEVEL': 60}},
+        fx1={'sw': 1, 'type': 20, 'p': {'RATE': 42, 'DEPTH': 22, 'LEVEL': 35}},
+        delay={'sw': 1, 'type': 0, 'p': {'TIME': 300, 'FEEDBACK': 18, 'EFFECT LEVEL': 22}},
+        reverb={'sw': 1, 'type': 0, 'p': {'TIME': 25, 'EFFECT LEVEL': 25}}, ns={'sw': 1, 'p': {'THRESHOLD': 35, 'RELEASE': 20}}),
+    'あいつら全員同窓会': _PB('late', booster={'sw': 1, 'type': 10, 'p': {'DRIVE': 48, 'TONE': 8, 'EFFECT LEVEL': 58}},
+        fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 20, 'HIGH LEVEL': 55}},
+        delay={'sw': 1, 'type': 1, 'p': {'TIME': 350, 'FEEDBACK': 20, 'EFFECT LEVEL': 25}},
+        reverb={'sw': 1, 'type': 2, 'p': {'TIME': 45, 'EFFECT LEVEL': 38}}),
+},
+'Ado': {
+    'うっせぇわ': _PB('default', booster={'sw': 1, 'type': 16, 'p': {'DRIVE': 85, 'TONE': 30, 'BOTTOM': 10, 'EFFECT LEVEL': 65}},
+        fx1={'sw': 1, 'type': 4, 'p': {'THRESHOLD': 60, 'LEVEL': 70}},
+        delay={'sw': 0}, reverb={'sw': 1, 'type': 0, 'p': {'TIME': 15, 'EFFECT LEVEL': 15}},
+        ns={'sw': 1, 'p': {'THRESHOLD': 60, 'RELEASE': 25}}),
+    '新時代': _PB('default', booster={'sw': 1, 'type': 10, 'p': {'DRIVE': 65, 'TONE': 12, 'EFFECT LEVEL': 62}},
+        fx1={'sw': 1, 'type': 14, 'p': {'RATE': 35, 'DEPTH': 40, 'EFFECT LEVEL': 50}},
+        delay={'sw': 1, 'type': 0, 'p': {'TIME': 380, 'FEEDBACK': 30, 'EFFECT LEVEL': 28}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 50, 'EFFECT LEVEL': 40}}),
+},
+'King Gnu': {
+    '白日': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 3, 'p': {'SUSTAIN': 40, 'ATTACK': 50, 'TONE': 5, 'LEVEL': 60}},
+        delay={'sw': 0}, reverb={'sw': 1, 'type': 1, 'p': {'TIME': 50, 'EFFECT LEVEL': 40}}, ns={'sw': 0}),
+    '一途': _PB('late', booster={'sw': 1, 'type': 9, 'p': {'DRIVE': 60, 'TONE': 10, 'EFFECT LEVEL': 62}},
+        fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 20, 'HIGH LEVEL': 50}},
+        delay={'sw': 1, 'type': 5, 'p': {'TIME': 420, 'FEEDBACK': 35, 'EFFECT LEVEL': 30}},
+        reverb={'sw': 1, 'type': 2, 'p': {'TIME': 40, 'EFFECT LEVEL': 35}}),
+},
+'米津玄師': {
+    'KICK BACK': _PB('default', booster={'sw': 1, 'type': 17, 'p': {'DRIVE': 75, 'TONE': 20, 'EFFECT LEVEL': 70}},
+        fx1={'sw': 1, 'type': 10, 'p': {'EFFECT LEVEL': 45}},
+        delay={'sw': 0}, reverb={'sw': 0}, ns={'sw': 1, 'p': {'THRESHOLD': 50, 'RELEASE': 25}}),
+    'Lemon': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 18, 'HIGH DEPTH': 25, 'HIGH LEVEL': 55}},
+        delay={'sw': 1, 'type': 1, 'p': {'TIME': 320, 'FEEDBACK': 15, 'EFFECT LEVEL': 20}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 40, 'EFFECT LEVEL': 35}}, ns={'sw': 0}),
+},
+'Official髭男dism': {
+    'Pretender': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 20, 'HIGH LEVEL': 58}},
+        delay={'sw': 1, 'type': 1, 'p': {'TIME': 380, 'FEEDBACK': 25, 'EFFECT LEVEL': 28}},
+        reverb={'sw': 1, 'type': 2, 'p': {'TIME': 45, 'EFFECT LEVEL': 40}}, ns={'sw': 0}),
+    'Subtitle': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 8, 'p': {'SENS': 45, 'RISE TIME': 35, 'LEVEL': 55}},
+        delay={'sw': 1, 'type': 4, 'p': {'TIME': 500, 'FEEDBACK': 30, 'EFFECT LEVEL': 35}},
+        reverb={'sw': 1, 'type': 4, 'p': {'TIME': 60, 'EFFECT LEVEL': 45}}),
+},
+'サカナクション': {
+    '新宝島': _PB('default', booster={'sw': 1, 'type': 9, 'p': {'DRIVE': 50, 'TONE': 10, 'EFFECT LEVEL': 60}},
+        fx1={'sw': 1, 'type': 15, 'p': {'RATE': 30, 'DEPTH': 35, 'RESONANCE': 30, 'EFFECT LEVEL': 45}},
+        delay={'sw': 1, 'type': 0, 'p': {'TIME': 330, 'FEEDBACK': 20, 'EFFECT LEVEL': 25}},
+        reverb={'sw': 1, 'type': 0, 'p': {'TIME': 25, 'EFFECT LEVEL': 25}}),
+    'ミュージック': _PB('late', booster={'sw': 1, 'type': 9, 'p': {'DRIVE': 42, 'TONE': 5, 'EFFECT LEVEL': 58}},
+        fx1={'sw': 1, 'type': 15, 'p': {'RATE': 45, 'DEPTH': 30, 'EFFECT LEVEL': 40}},
+        delay={'sw': 1, 'type': 0, 'p': {'TIME': 450, 'FEEDBACK': 35, 'EFFECT LEVEL': 35}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 45, 'EFFECT LEVEL': 35}}),
+},
+'ONE OK ROCK': {
+    'Wherever you are': _PB('late', booster={'sw': 1, 'type': 10, 'p': {'DRIVE': 55, 'TONE': 0, 'EFFECT LEVEL': 65}},
+        delay={'sw': 1, 'type': 0, 'p': {'TIME': 450, 'FEEDBACK': 30, 'EFFECT LEVEL': 32}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 45, 'EFFECT LEVEL': 40}}),
+    'The Beginning': _PB('default', booster={'sw': 1, 'type': 12, 'p': {'DRIVE': 70, 'TONE': 25, 'EFFECT LEVEL': 68}},
+        delay={'sw': 0}, reverb={'sw': 1, 'type': 0, 'p': {'TIME': 20, 'EFFECT LEVEL': 20}},
+        ns={'sw': 1, 'p': {'THRESHOLD': 45, 'RELEASE': 20}}),
+},
+'ASIAN KUNG-FU GENERATION': {
+    'リライト': _PB('default', booster={'sw': 1, 'type': 2, 'p': {'DRIVE': 65, 'TONE': 12, 'EFFECT LEVEL': 65}},
+        fx1={'sw': 0}, delay={'sw': 0},
+        reverb={'sw': 1, 'type': 0, 'p': {'TIME': 20, 'EFFECT LEVEL': 25}}, ns={'sw': 0}),
+    '君という花': _PB('late', booster={'sw': 1, 'type': 8, 'p': {'DRIVE': 50, 'TONE': 8, 'EFFECT LEVEL': 60}},
+        fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 22, 'HIGH LEVEL': 52}},
+        delay={'sw': 0}, reverb={'sw': 1, 'type': 1, 'p': {'TIME': 45, 'EFFECT LEVEL': 40}}),
+},
+'the pillows': {
+    'Ride on shooting star': _PB('default', booster={'sw': 1, 'type': 17, 'p': {'DRIVE': 80, 'TONE': 10, 'EFFECT LEVEL': 68}},
+        fx1={'sw': 0}, delay={'sw': 0},
+        reverb={'sw': 1, 'type': 0, 'p': {'TIME': 30, 'EFFECT LEVEL': 30}},
+        ns={'sw': 1, 'p': {'THRESHOLD': 45, 'RELEASE': 25}}),
+},
+'Vaundy': {
+    '怪獣の花唄': _PB('late', booster={'sw': 1, 'type': 4, 'p': {'DRIVE': 40, 'TONE': 5, 'EFFECT LEVEL': 58}},
+        fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 20, 'HIGH LEVEL': 55}},
+        delay={'sw': 1, 'type': 0, 'p': {'TIME': 400, 'FEEDBACK': 25, 'EFFECT LEVEL': 28}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 50, 'EFFECT LEVEL': 40}}),
+},
+'羊文学': {
+    'more than words': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 8, 'p': {'SENS': 40, 'RISE TIME': 30, 'LEVEL': 55}},
+        delay={'sw': 1, 'type': 4, 'p': {'TIME': 600, 'FEEDBACK': 40, 'EFFECT LEVEL': 45}},
+        reverb={'sw': 1, 'type': 4, 'p': {'TIME': 80, 'DENSITY': 8, 'EFFECT LEVEL': 50}}),
+},
+'back number': {
+    '高嶺の花子さん': _PB('late', booster={'sw': 0}, fx1={'sw': 1, 'type': 23, 'p': {'LOW DEPTH': 18, 'HIGH LEVEL': 55}},
+        delay={'sw': 1, 'type': 1, 'p': {'TIME': 350, 'FEEDBACK': 20, 'EFFECT LEVEL': 28}},
+        reverb={'sw': 1, 'type': 1, 'p': {'TIME': 45, 'EFFECT LEVEL': 40}}, ns={'sw': 0}),
+},
+}
+# 每首歌的一句话描述
+PRESET_DESCS = {
+'经典音色': {'玻璃清音 · 泛音海': 'TONE MODIFY + 调制延迟 + 混响 (后置链)', '布鲁斯酒吧': 'OD-1 过载 + 模拟延迟 + 房间混响',
+    '英伦独立 · 合唱墙': 'DS-1 + CE-2 合唱 + 长延迟 (后置)', '瑞典死亡 · 链锯': 'HM-2 全开 + 强降噪',
+    '后摇音海 · 双延迟': '调制延迟×2 交错 + 大混响', '独奏英雄 · 和声啸叫': 'T-SCREAM + HARMONIST 和声',
+    'Funk 鸡叫': 'AUTO WAH 快速率', '氛围神器 · 慢起音墙': 'SLOW GEAR + 倒放延迟'},
+'ヨルシカ (夜鹿)': {'だから僕は音楽を辞めた': '透明感清音 + CE-2 合唱 + 大厅混响', '言って。': '亮清音 + 调制延迟 + 调制混响'},
+'ずっと真夜中でいいのに。': {'秒針を噛む': 'CRUNCH 破音 + ビブラート + 干燥短延迟', 'あいつら全員同窓会': 'TS-9 破音 + 湿合唱 + 板混响'},
+'Ado': {'うっせぇわ': 'METAL ZONE 高增益 + 限幅器压实 + 强降噪', '新時代': 'TS-9 + 相位器 + 大厅'},
+'King Gnu': {'白日': '压缩加持的爵士清音 + 大厅', '一途': 'OD-1 破音 + 合唱 + SDE-3000'},
+'米津玄師': {'KICK BACK': '\'60s FUZZ + 降八度加厚 riff', 'Lemon': '干净清音 + 轻合唱 + 模拟短延迟'},
+'Official髭男dism': {'Pretender': '清音合唱 + 模拟延迟 + 板混响', 'Subtitle': 'SLOW GEAR 弦乐慢起音 + 调制混响'},
+'サカナクション': {'新宝島': 'OD 过载 + 法兰扫频 + 紧凑延迟', 'ミュージック': '轻过载 + 法兰 + 长延迟新潮墙'},
+'ONE OK ROCK': {'Wherever you are': 'TS-9 中增益旋律独奏 + 长延迟', 'The Beginning': 'DS-1 高增益节奏 + 降噪'},
+'ASIAN KUNG-FU GENERATION': {'リライト': 'CRUNCH 紧凑 riff · 干燥直接', '君という花': 'BD-2 轻破音 + 合唱 + 大厅'},
+'the pillows': {'Ride on shooting star': '复古 FUZZ 咆哮 + 房间混响'},
+'Vaundy': {'怪獣の花唄': 'WARM OD 温暖轻破音 + 合唱 + 大厅'},
+'羊文学': {'more than words': '梦游慢起音 + 调制双延迟音海'},
+'back number': {'高嶺の花子さん': '情感清音 + 轻合唱 + 模拟延迟'},
 }
 
-async def apply_preset(name):
-    pr = PRESETS.get(name)
+async def apply_preset(artist, song):
+    pr = (PRESETS.get(artist) or {}).get(song)
     if not pr: return {'ok': False, 'err': 'no preset'}
     if 'chain' in pr:
         await DEV_.wr(CHAIN_ADDR, list(CHAIN_BLOBS[pr['chain']][1]))
@@ -396,18 +524,23 @@ async def apply_preset(name):
     for sid, cfg in pr.items():
         if sid == 'chain' or sid not in SECTIONS: continue
         sec = SECTIONS[sid]
-        if 'sw' in cfg: await DEV_.wr(0x60000000 + sec['sw'], [cfg['sw']])
-        if 'type' in cfg and sec['type'] is not None: await DEV_.wr(0x60000000 + sec['type'], [cfg['type']])
+        base = sec_base(sec)
+        if sid == 'amp': continue  # AMP 面板是实时区, 预设不动
+        if 'sw' in cfg and sec['sw'] is not None: await DEV_.wr(BASE_PATCH + sec['sw'], [cfg['sw']])
+        if 'type' in cfg and sec['type'] is not None: await DEV_.wr(BASE_PATCH + sec['type'], [cfg['type']])
+        params = sec['params']
+        if sec.get('dynamic') and 'type' in cfg:
+            params = fx_params(sid, cfg['type'])
         for pn, pv in cfg.get('p', {}).items():
-            for pd in sec['params']:
+            for pd in params:
                 if pd['name'] == pn:
-                    if pd['tag'] == 'two7':
-                        await DEV_.wr(0x60000000 + pd['addr'], [(pv >> 7) & 0x7F, pv & 0x7F])
+                    if pd.get('tag') == 'two7' or pd.get('big'):
+                        await DEV_.wr(base + pd['addr'], [(pv >> 7) & 0x7F, pv & 0x7F])
                     else:
-                        await DEV_.wr(0x60000000 + pd['addr'], [(pv - pd['min']) & 0x7F])
+                        await DEV_.wr(base + pd['addr'], [(pv - pd['min']) & 0x7F])
                     break
         await asyncio.sleep(0.04)
-    return {'ok': True, 'applied': name}
+    return {'ok': True, 'applied': '%s · %s' % (artist, song)}
 
 # ---------------- HTTP ----------------
 class Handler(BaseHTTPRequestHandler):
@@ -438,7 +571,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == '/api/meta':
                 self._json({'sections': {k: {'title': v['title'], 'has_type': v['types'], 'params': v['params'], 'dynamic': bool(v.get('dynamic')), 'sys': bool(v.get('sys'))} for k, v in SECTIONS.items()},
                             'chains': {k: v[0] for k, v in CHAIN_BLOBS.items()},
-                            'presets': {k: {'desc': v.get('chain', '')} for k, v in PRESETS.items()}})
+                            'presets': {a: {s: PRESET_DESCS.get(a, {}).get(s, '') for s in songs} for a, songs in PRESETS.items()}})
             elif self.path == '/api/fxparams':
                 types = {}
                 for i in range(37):
@@ -543,7 +676,16 @@ class Handler(BaseHTTPRequestHandler):
             elif key == 'type' and sec['type'] is not None: await DEV_.wr(sec_base(sec) + sec['type'], [val])
             return {'ok': True}
         if path == '/api/preset':
-            return await apply_preset(body.get('name'))
+            artist, song = body.get('artist'), body.get('song')
+            if not artist and body.get('name'):  # 兼容旧单级接口
+                name = body['name']
+                for a, songs in PRESETS.items():
+                    if name in songs:
+                        artist, song = a, name
+                        break
+            if not artist or not song:
+                return {'ok': False, 'err': 'no preset'}
+            return await apply_preset(artist, song)
         return {'ok': False, 'err': 'unknown'}
 
 async def read_state():
