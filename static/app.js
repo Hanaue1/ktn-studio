@@ -85,7 +85,9 @@ const PARAM_TIPS = {
   'SOLO': '独奏开关：开启后切换到独奏音色档位。',
   'POLAR': '极性：滤波器响应方向。',
   'WAVE': '波形：合成音的振荡波形选择。',
-  'TYPE': '子类型：该效果的内部模式档位。',
+  'TYPE': '子类型档位：该效果的内部模式选择，点击循环切换。',
+  'LOW-MID Q': '中低频 Q 值：EQ 峰的宽窄，值越大峰越窄（点击循环切换）。',
+  'HIGH-MID Q': '中高频 Q 值：EQ 峰的宽窄，值越大峰越窄（点击循环切换）。',
   'PS1:MODE': '移调声 1 模式：移调/固定音阶等工作方式档位。',
   'PS2:MODE': '移调声 2 模式：第二移调声的工作方式档位。',
   'VOWEL1': '元音 1：人声模拟的第一元音档位（A/E/I/O/U）。',
@@ -267,62 +269,46 @@ function showPedalCard(el, id, sub, typeInf) {  hideKnobCard();
   KNOB_CARD = card;
 }
 
-/* 少档位参数 (2~5 档): GE-7 式垂直滑杆开关 — 刻度槽 + 拨块, 点击/拖动切档 */
+/* 离散档位参数 (值域跨度 1~8): GE-7 式垂直滑杆 — 点击循环切下一档 (最高档→第一档) */
 function makeSteps(sid, pd) {
   const wrap = document.createElement('div');
   wrap.className = 'knob steps';
   const min = pd.min, max = pd.max, N = max - min + 1;
   let val = getParam(sid, pd.name, min);
   const labels = N === 2 ? ['OFF', 'ON'] : Array.from({ length: N }, (_, i) => String(i + 1));
-  /* 槽高 34, 档位等距分布; thumb 定位到当前档 (自顶向下 OFF/1 → ON/N, 如 GE-7 推子) */
-  const H = 34, PAD = 3;
-  const yOf = i => PAD + (H - 2 * PAD - 6) * (i / (N - 1)) - PAD;
-  wrap.innerHTML = `<div class="fader" style="height:${H + 6}px">
-      <div class="fader-scale">${labels.map((lb, i) => `<i class="ftk" data-i="${i}" style="top:${(yOf(i) + 3).toFixed(1)}px"><b></b>${N > 2 && !isNaN(lb) ? lb : ''}</i>`).join('')}</div>
-      <div class="fader-slot"><span class="fthumb"></span></div>
+  /* 槽高按档数拉伸 (每档 ≥10px), 拨块吸当前档; 刻度线每档一条, ≥4 档不标数字防挤 */
+  const slotH = Math.max(34, N * 10 + 8);
+  const yOf = i => 3 + (slotH - 10) * (N === 1 ? 0 : i / (N - 1));
+  const showNum = N >= 2 && N <= 3;
+  wrap.innerHTML = `<div class="fader" style="height:${slotH + 6}px">
+      <div class="fader-scale">${labels.map((lb, i) => `<i class="ftk" style="top:${(yOf(i) + 4.5).toFixed(1)}px"><b></b>${showNum ? lb : ''}</i>`).join('')}</div>
+      <div class="fader-slot" style="height:${slotH}px"><span class="fthumb" style="top:${yOf(val - min).toFixed(1)}px"></span></div>
     </div><span class="klab nowrap">${pd.name}</span><span class="kv"></span>`;
-  const kv = wrap.querySelector('.kv'), thumb = wrap.querySelector('.fthumb'), fader = wrap.querySelector('.fader');
+  const kv = wrap.querySelector('.kv'), thumb = wrap.querySelector('.fthumb');
   function paint(v) {
-    thumb.style.top = (3 + v - min - 0).toFixed(1) + 'px';
-    thumb.parentNode.style.setProperty('--ft', yOf(v - min).toFixed(1) + 'px');
+    thumb.style.top = yOf(v - min).toFixed(1) + 'px';
     kv.textContent = labels[v - min];
   }
-  async function setTo(nv) {
-    if (pd.ro || nv === val || nv < min || nv > max) return;
+  paint(val);
+  /* 点击整个控件 → 循环切下一档 (最高→第一) */
+  wrap.addEventListener('pointerdown', async e => {
+    e.stopPropagation(); e.preventDefault();
+    if (pd.ro) return;
+    const nv = val >= max ? min : val + 1;
     paint(nv);
     const r = await api('/api/param', { section: sid, param: pd.name, val: nv });
     if (!r.ok) { paint(val); toast('写入失败: ' + (r.err || '未知'), true); return; }
     val = nv;
     updateParamUI(sid, pd.name, val, true);
-  }
-  /* 点击槽/刻度 → 最近档 */
-  fader.addEventListener('pointerdown', e => {
-    e.stopPropagation(); e.preventDefault();
-    const sr = fader.querySelector('.fader-slot').getBoundingClientRect();
-    const t = Math.max(0, Math.min(1, (e.clientY - sr.top - 3) / (sr.height - 6)));
-    setTo(min + Math.round(t * (N - 1)));
   });
-  /* 拖动拨块 */
-  const dragMove = e => {
-    const sr = fader.querySelector('.fader-slot').getBoundingClientRect();
-    const t = Math.max(0, Math.min(1, (e.clientY - sr.top - 3) / (sr.height - 6)));
-    const nv = min + Math.round(t * (N - 1));
-    if (nv !== val) paint(nv);
-  };
-  const dragUp = () => { removeEventListener('pointermove', dragMove); removeEventListener('pointerup', dragUp); };
-  thumb.addEventListener('pointerdown', e => {
-    e.stopPropagation(); e.preventDefault();
-    addEventListener('pointermove', dragMove);
-    addEventListener('pointerup', dragUp, { once: true });
-  });
-  paint(val);
-  wrap.addEventListener('mouseenter', () => showKnobCard(wrap, sid, pd, () => labels[val - min]));
+  wrap.addEventListener('mouseenter', () => showKnobCard(wrap, sid, pd, () => labels[val - min] + ' (点击切换下一档)'));
   wrap.addEventListener('mouseleave', hideKnobCard);
   return wrap;
 }
 
 function makeKnob(sid, pd) {
-  if (!pd.ro && !pd.big && (pd.max - pd.min) >= 1 && (pd.max - pd.min) <= 4) return makeSteps(sid, pd);
+  /* 离散小值域参数 (跨度 1~8, 如 TYPE/MODE/RANGE/SOLO/Q) 一律滑杆 */
+  if (!pd.ro && !pd.big && (pd.max - pd.min) >= 1 && (pd.max - pd.min) <= 8) return makeSteps(sid, pd);
   const wrap = document.createElement('div');
   wrap.className = 'knob' + (pd.ro ? ' ro' : '');
   const min = pd.min, max = pd.max, unit = pd.big ? 'ms' : '';
