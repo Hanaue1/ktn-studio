@@ -128,8 +128,8 @@ class Device:
                                 hit['mac'] = d.address; break
                 if 'mac' not in hit:
                     n = len(getattr(self, 'scan_seen', []))
-                    self.status = ('未找到 KATANA-AIR: 空中未见其广播 (周边可见 %d 个蓝牙设备)。'
-                                   '多为手机 BTS 仍连着音箱(请在手机断开)或音箱蓝牙待机(重启音箱蓝牙)' % n) if n else \
+                    self.status = ('未找到 KATANA-AIR 广播 (周边可见 %d 个蓝牙设备)。'
+                                   '看音箱面板 BLUETOOTH 指示灯: 亮=已被手机 BTS 占用(请在手机断开再等几秒); 灭=蓝牙待机(按面板 BLUETOOTH 键唤醒)' % n) if n else \
                                   '未找到 KATANA-AIR: 蓝牙几乎扫不到任何设备, 请检查电脑蓝牙已开启'
                     return False
                 mac = hit['mac']
