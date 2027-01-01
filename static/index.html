@@ -19,7 +19,58 @@
 <div class="wrap">
 
   <h2 class="bar">效果器链（7 块可拖动 · 引擎实时验证）</h2>
-  <div id="boardArea"><div id="boardWrap"><div id="board"></div></div><aside id="sideRack"></aside></div>
+  <div id="boardArea">
+    <div id="boardWrap"><div id="board"></div></div>
+    <aside id="sideRack"></aside>
+    <section id="practice">
+      <div class="ptool">
+        <h3>调音器 <span class="dim">KATANA 实时音高</span></h3>
+        <div class="tuner-disp" id="tunerDisp">
+          <div class="t-note"><b id="tunerNote">--</b><span id="tunerOct"></span></div>
+          <div class="t-scale"><i id="tunerNeedle"></i></div>
+          <div class="t-cents" id="tunerCents">弹响任意弦</div>
+        </div>
+        <div class="t-opt">
+          <label>移调
+            <select id="tunerTrans"><option value="0">标准 E</option><option value="-3">Eb (降半音)</option><option value="-2">D</option><option value="-5">Bb</option><option value="3">G</option><option value="5">F</option><option value="-9">C</option></select>
+          </label>
+          <label>A=<input type="number" id="tunerRef" value="440" min="430" max="450" step="1">Hz</label>
+        </div>
+        <button id="btnTuner" class="primary">开启调音器</button>
+        <div class="dim small">移调/A=参考仅在软件显示层生效，音箱按标准音高检测</div>
+      </div>
+      <div class="ptool">
+        <h3>节拍器</h3>
+        <div class="m-bpm">
+          <span class="m-lab">BPM</span><b id="metroNum">90</b>
+          <label class="m-term" id="metroTerm">行板</label>
+        </div>
+        <div class="m-slider">
+          <button class="m-btn" id="bpmDown">−</button>
+          <input type="range" id="metroBpm" min="30" max="280" value="90">
+          <button class="m-btn" id="bpmUp">+</button>
+        </div>
+        <div class="m-row"><span class="m-lab">节拍</span><span id="metroDots"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="m-row">
+          <button class="m-btn" id="beatDown">−</button><b id="beatNum">4</b>
+          <button class="m-btn" id="beatUp">+</button>
+          <label class="chk"><input type="checkbox" id="metroAccent" checked> 重音第一拍</label>
+          <label class="chk"><input type="checkbox" id="metroTimer"> 定时
+            <input type="text" id="metroMin" value="1:00" disabled></label>
+        </div>
+        <div class="m-sub">
+          <span class="m-lab">细分</span>
+          <span class="m-opts" id="metroSub">
+            <button data-v="1" class="on">♩</button><button data-v="2">♪</button><button data-v="3">♪³</button><button data-v="4">♬</button><button data-v="6">♩.</button>
+          </button>
+        </div>
+        <div class="m-row" style="margin-top:10px">
+          <button id="btnMetro" class="primary">▶ 开始</button>
+          <button id="btnTap">点击测速</button>
+        </div>
+      </div>
+    </section>
+  </div>
   <div class="boardhint">
     全部单块（BOOSTER/FX1/AMP/NS/DLY/FX2/REV）都可拖到任意插入点改变顺序, 放不下一行会自动换行; 松手即写入,
     <span class="warn">引擎不接受的排列会自动回弹</span>。右侧立架 <strong>DLY2 / EQ 为固定串联单元</strong>（引擎固定链位, 不可拖拽但可正常调参）。FV 音量踏板无远程参数（官方 App 同样不可调）, 已固定链位不再上板。
@@ -42,25 +93,14 @@
     <div class="boardhint" style="margin-top:8px">分享码包含效果器链顺序与全部单块参数（AMP 面板/FV 除外，两者不可遥控）；写入的是临时音色，接收方导入后可另存为自己的预设。</div>
   </div>
 
-  <h2 class="bar">练琴台（调音器 · 节拍器）</h2>
-  <div id="practice">
-    <div class="ptool">
-      <h3>调音器 <span class="dim">读取 KATANA-AIR 实时音高 (与手机 BTS 同源)</span></h3>
-      <div class="tuner-disp" id="tunerDisp">
-        <div class="t-note"><b id="tunerNote">--</b><span id="tunerOct"></span></div>
-        <div class="t-scale"><i id="tunerNeedle"></i></div>
-        <div class="t-cents" id="tunerCents">弹响任意弦</div>
-      </div>
-      <button id="btnTuner" class="primary">开启调音器</button>
+  <h2 class="bar">分享音色（分享码互传）</h2>
+  <div id="shareBlock">
+    <textarea id="taShare" rows="3" placeholder="导出：生成当前音色的分享码发给琴友；导入：粘贴 KTN1. 开头的分享码并点导入"></textarea>
+    <div class="share-btns">
+      <button id="btnToneExport" class="primary">导出当前音色为分享码</button>
+      <button id="btnToneImport">导入分享码到音箱</button>
     </div>
-    <div class="ptool">
-      <h3>节拍器</h3>
-      <div class="metro-row">BPM <input type="number" id="metroBpm" value="90" min="30" max="280"> 拍/小节
-        <select id="metroBeat"><option>4</option><option>3</option><option>6</option><option>5</option><option>2</option></select>
-        <div id="metroDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      </div>
-      <button id="btnMetro" class="primary">开始</button>
-    </div>
+    <div class="boardhint" style="margin-top:8px">分享码包含效果器链顺序与全部单块参数（AMP 面板/FV 除外，两者不可遥控）；写入的是临时音色，接收方导入后可另存为自己的预设。</div>
   </div>
 
   <details class="advanced">

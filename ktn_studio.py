@@ -105,18 +105,25 @@ class Device:
                 finally:
                     try: await scanner.stop()
                     except Exception: pass
-                # 回退: 扫描结果里再找一遍 (含不带 MIDI 后缀的)
+                # 回退: 扫描结果里再找一遍 (含不带 MIDI 后缀的); 同时记录周边设备供前端诊断
                 if 'mac' not in hit:
                     devs = await BleakScanner.discover(timeout=6)
+                    seen = []
                     for d in devs:
-                        if d.name and 'KATANA' in d.name.upper() and 'MIDI' in d.name.upper():
-                            hit['mac'] = d.address; break
+                        if d.name:
+                            seen.append(d.name[:24])
+                            if 'KATANA' in d.name.upper() and 'MIDI' in d.name.upper() and 'mac' not in hit:
+                                hit['mac'] = d.address
+                    self.scan_seen = seen[:14]
                     if 'mac' not in hit:
                         for d in devs:
                             if d.name and 'KATANA' in d.name.upper():
                                 hit['mac'] = d.address; break
                 if 'mac' not in hit:
-                    self.status = '未找到 KATANA-AIR (确认音箱开机 / 手机App未占用蓝牙)'
+                    n = len(getattr(self, 'scan_seen', []))
+                    self.status = ('未找到 KATANA-AIR: 空中未见其广播 (周边可见 %d 个蓝牙设备)。'
+                                   '多为手机 BTS 仍连着音箱(请在手机断开)或音箱蓝牙待机(重启音箱蓝牙)' % n) if n else \
+                                  '未找到 KATANA-AIR: 蓝牙几乎扫不到任何设备, 请检查电脑蓝牙已开启'
                     return False
                 mac = hit['mac']
             self.mac = mac
@@ -759,7 +766,8 @@ class Handler(BaseHTTPRequestHandler):
                                      'params': [{'n': p['name'], 'min': p['min'], 'max': p['max'], 'big': p['big']} for p in FX_TABLES['fx1'].get(tok, [])] if tok else []}
                 self._json({'types': types, 'enums': ENUM_OPTS})
             elif self.path == '/api/status':
-                self._json({'connected': DEV_.connected, 'status': DEV_.status, 'mac': DEV_.mac, 'bleak': HAS_BLEAK})
+                self._json({'connected': DEV_.connected, 'status': DEV_.status, 'mac': DEV_.mac, 'bleak': HAS_BLEAK,
+                            'scan_seen': getattr(DEV_, 'scan_seen', None)})
             elif self.path == '/api/grammar':
                 self._json(kb_load())
             elif self.path == '/api/user_presets':

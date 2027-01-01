@@ -1103,7 +1103,9 @@ async function pollStatus() {
     const s = await api('/api/status');
     const el = $('#status');
     el.textContent = s.status;
-    el.className = s.connected ? 'ok' : (s.status.includes('失败') || s.status.includes('未找到') || s.status.includes('缺少') ? 'bad' : '');
+    el.title = (s.scan_seen && s.scan_seen.length && !s.connected)
+      ? '周边可见蓝牙设备: ' + s.scan_seen.join(', ') : '';
+    el.className = s.connected ? 'ok' : (s.status.includes('失败') || s.status.includes('未找到') || s.status.includes('缺少') || s.status.includes('未开启') ? 'bad' : '');
     $('#btnConnect').textContent = s.connected ? '已连接' : '连接音箱';
     if (s.connected && !wasConnected) refresh();   /* 连接成功瞬间同步设备真值, 板面不再停留在默认值 */
     wasConnected = s.connected;
@@ -1179,53 +1181,118 @@ async function pollTuner() {
       $('#tunerNeedle').classList.remove('ok');
       return;
     }
-    /* note: 音名编号 (0=无法判定, 其余 %12 → 音名); pitch: 0~10000, 5000=准; just: 准音 (BTS tuner_controller 协议) */
-    $('#tunerNote').textContent = NOTE_NAMES[t.note % 12];
-    $('#tunerOct').textContent = ' octave ' + (Math.floor(t.note / 12) - 1);
-    const cents = Math.round((t.pitch - 5000) / 100);   /* 10000 制 → ±50 音分 */
-    $('#tunerCents').textContent = (t.just ? '● IN TUNE' : (cents > 0 ? '+' : '') + cents + ' cents ' + (cents > 0 ? '(偏高, 弦松一点)' : '(偏低, 弦紧一点)'));
+    /* note: 音名编号(0=无法判定); pitch: 0~10000, 5000=准; just: 准音 (BTS tuner_controller 协议)
+       移调: 显示层偏移半音数 (Eb=-3 等); A=参考: 440 之外的显示补偿 */
+    const trans = parseInt($('#tunerTrans').value) || 0;
+    const ref = parseInt($('#tunerRef').value) || 440;
+    let note = t.note;
+    let cents = (t.pitch - 5000) / 100 + Math.round(1200 * Math.log2(ref / 440));
+    let just = t.just;
+    if (trans !== 0) {
+      note = ((note - 1 + trans) % 12 + 12) % 12 + 1;   /* 编号系: note%12 为音名, 1 起 */
+      /* 移调下 "准" 判定仍以设备为准 (设备检测的是实际音高), 显示音名偏移 */
+      just = t.just;
+    }
+    $('#tunerNote').textContent = NOTE_NAMES[(note - 1 + 12) % 12];
+    $('#tunerOct').textContent = trans ? ` (移调 ${$('#tunerTrans').selectedOptions[0].text.split(' ')[0]})` : ' octave ' + (Math.floor((note - 1) / 12) - 1);
+    $('#tunerCents').textContent = just ? '● IN TUNE' : ((cents > 0 ? '+' : '') + Math.round(cents) + ' cents ' + (cents > 0 ? '(偏高)' : '(偏低)'));
     const cl = Math.max(-50, Math.min(50, cents));
     $('#tunerNeedle').style.left = (50 + cl * 0.9) + '%';
-    $('#tunerNeedle').classList.toggle('ok', !!t.just);
+    $('#tunerNeedle').classList.toggle('ok', !!just);
   } catch (e) { /* 断连时静默 */ }
 }
 
+/* 节拍器 (参照常用网页节拍器): BPM 滑杆/±/测速, 拍号±, 重音, 定时, 细分, 圆点拍位 */
 let metro = null;
+const TEMPO_TERMS = [[40, ' Grave'], [60, ' Largo'], [76, ' Adagio'], [108, ' Andante 行板'], [120, ' Moderato'], [156, ' Allegro'], [176, ' Vivace'], [200, ' Presto'], [999, ' Prestissimo']];
+function tempoTerm(bpm) { for (const [lo, nm] of TEMPO_TERMS) if (bpm < lo) return nm.trim(); return ''; }
+function metroBeats() { return metro ? metro.beats : parseInt($('#beatNum').textContent) || 4; }
 function initMetro() {
-  const btn = $('#btnMetro');
-  btn.onclick = () => {
-    if (metro) {
-      clearInterval(metro.timer);
-      try { metro.ctx.close(); } catch (e) {}
-      metro = null;
-      btn.textContent = '开始';
-      [...document.querySelectorAll('#metroDots i')].forEach(d => d.classList.remove('on'));
-      return;
+  const $id = s => $(s);
+  const bpmInput = $('#metroBpm'), num = $('#metroNum'), term = $('#metroTerm');
+  const dotsWrap = $('#metroDots');
+  let beats = 4, subdivision = 1;
+  function paintDots() {
+    dotsWrap.innerHTML = '';
+    for (let i = 0; i < beats; i++) dotsWrap.appendChild(document.createElement('i'));
+  }
+  function setBpm(v) {
+    v = Math.max(30, Math.min(280, v || 90));
+    bpmInput.value = v; num.textContent = v; term.textContent = tempoTerm(v);
+    if (metro) restartMetro();
+  }
+  bpmInput.oninput = () => setBpm(parseInt(bpmInput.value));
+  $id('#bpmDown').onclick = () => setBpm(parseInt(bpmInput.value) - (bpmInput.value > 100 ? 5 : 1));
+  $id('#bpmUp').onclick = () => setBpm(parseInt(bpmInput.value) + (bpmInput.value >= 100 ? 5 : 1));
+  $id('#beatDown').onclick = () => { beats = Math.max(2, beats - 1); $id('#beatNum').textContent = beats; paintDots(); };
+  $id('#beatUp').onclick = () => { beats = Math.min(6, beats + 1); $id('#beatNum').textContent = beats; paintDots(); };
+  [...$id('#metroSub').querySelectorAll('button')].forEach(b => {
+    b.onclick = () => {
+      $id('#metroSub').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      subdivision = parseInt(b.dataset.v);
+      if (metro) restartMetro();
+    };
+  });
+  $id('#metroTimer').onchange = e => { $id('#metroMin').disabled = !e.target.checked; };
+  /* 点击测速 */
+  let taps = [];
+  $id('#btnTap').onclick = () => {
+    const now = performance.now();
+    taps = taps.filter(t => now - t < 2500); taps.push(now);
+    if (taps.length >= 2) {
+      const iv = [];
+      for (let i = 1; i < taps.length; i++) iv.push(taps[i] - taps[i-1]);
+      const avg = iv.reduce((a, b) => a + b, 0) / iv.length;
+      setBpm(Math.round(60000 / avg));
     }
-    const bpm = Math.max(30, Math.min(280, parseInt($('#metroBpm').value) || 90));
-    const beats = Math.max(2, Math.min(6, parseInt($('#metroBeat').value) || 4));
+  };
+  function stopMetro(silent) {
+    if (!metro) return;
+    metro.timer && clearInterval(metro.timer);
+    metro.endTimer && clearTimeout(metro.endTimer);
+    try { metro.ctx.close(); } catch (e) {}
+    metro = null;
+    $id('#btnMetro').textContent = '▶ 开始';
+    [...dotsWrap.querySelectorAll('i')].forEach(d => d.classList.remove('on'));
+  }
+  function restartMetro() { const b = bpmInput.value; stopMetro(); startMetroAt(b); }
+  function startMetroAt(bpm) {
     let ctx;
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
     catch (e) { toast('此浏览器不支持 WebAudio', true); return; }
-    const m = { ctx, timer: null, i: 0 };
+    const accentOn = $('#metroAccent').checked;
+    const beatsN = beats, sub = subdivision;
+    const m = { ctx, timer: null, endTimer: null, i: 0, beats: beatsN, sub, interval: 60000 / bpm / sub };
     const tick = () => {
-      const accent = m.i === 0;
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = accent ? 1568 : 1046;
-      g.gain.setValueAtTime(accent ? 0.45 : 0.28, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(); o.stop(ctx.currentTime + 0.1);
-      const dots = [...document.querySelectorAll('#metroDots i')];
-      dots.forEach((d, k) => d.classList.toggle('on', k === m.i % beats));
+      const beatIdx = Math.floor(m.i / sub), subPos = m.i % sub;
+      if (subPos === 0) {
+        const accent = beatIdx === 0 && accentOn;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = accent ? 1568 : 1046;
+        g.gain.setValueAtTime(accent ? 0.5 : 0.3, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + 0.1);
+        const dots = [...dotsWrap.querySelectorAll('i')];
+        dots.forEach((d, k) => d.classList.toggle('on', k === beatIdx % beatsN));
+      }
       m.i++;
     };
     tick();
-    m.timer = setInterval(tick, 60000 / bpm);
+    m.timer = setInterval(tick, m.interval);
+    /* 定时停止 */
+    if ($('#metroTimer').checked) {
+      const mmss = ($('#metroMin').value || '1:00').split(':');
+      const secs = (parseInt(mmss[0]) || 1) * 60 + (parseInt(mmss[1]) || 0);
+      m.endTimer = setTimeout(() => stopMetro(), secs * 1000);
+    }
     metro = m;
-    btn.textContent = '停止';
-  };
-  $('#metroBpm').onchange = () => { if (metro) { const b = metro; metro = null; b.timer && clearInterval(b.timer); try { b.ctx.close(); } catch (e) {} $('#metroBpm').blur(); btn.textContent = '开始'; [...document.querySelectorAll('#metroDots i')].forEach(d => d.classList.remove('on')); } };
+    $id('#btnMetro').textContent = '■ 停止';
+  }
+  $id('#btnMetro').onclick = () => { metro ? stopMetro() : startMetroAt(parseInt(bpmInput.value) || 90); };
+  paintDots();
+  setBpm(90);
 }
 
 /* ---------- 启动 ---------- */

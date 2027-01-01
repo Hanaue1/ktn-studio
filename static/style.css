@@ -1,4 +1,4 @@
-/* KTN Studio — 效果器板 深色主题 v3 */
+﻿/* KTN Studio — 效果器板 深色主题 v3 */
 :root {
   --bg: #0e1013;
   --panel: #171a1f;
@@ -32,7 +32,7 @@ select { background: var(--panel2); color: var(--txt); border: 1px solid var(--l
 input[type=text] { background: var(--panel2); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: 12px; }
 input[type=checkbox] { accent-color: var(--acc); }
 .branchbox { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 5px; cursor: pointer; }
-.wrap { max-width: 1640px; margin: 0 auto; padding: 18px 20px; }  /* 放宽一档: 右侧 DLY2/EQ 立架为新增空间, 主链可用宽度不减少 */
+.wrap { max-width: 2000px; margin: 0 auto; padding: 18px 20px; }  /* 放宽: 右侧 DLY2/EQ 立架 + 练琴台均为板外新增空间 */
 h2.bar { font-size: 14px; color: var(--dim); font-weight: 600; letter-spacing: 1px; margin: 22px 0 10px; }
 h2.bar::after { content: ''; display: block; height: 1px; background: var(--line); margin-top: 6px; }
 
@@ -73,11 +73,52 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .pedal.dragging { opacity: .4; }
 .pedal.static { cursor: default; }
 .pedal.static .kbadge { color: rgba(255,255,255,.4); }
-/* DLY2/EQ 独立右侧立架: 与 boardWrap 并排, 不挤占主链可用宽度 */
+/* DLY2/EQ 独立右侧立架 + 练琴台: 与 boardWrap 并排, 不挤占主链可用宽度 */
 #boardArea { display: flex; gap: 18px; align-items: stretch; }
 #boardArea > #boardWrap { flex: 1 1 auto; min-width: 0; }
-#sideRack { flex: 0 0 300px; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 18px 14px 12px; border-left: 1px dashed var(--line); }  /* 块居中与提示牌同轴, 不贴分割线 */
+#sideRack { flex: 0 0 300px; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 18px 14px 12px; border-left: 1px dashed var(--line); }
+#practice { flex: 0 0 300px; display: flex; flex-direction: column; gap: 16px; padding: 18px 14px 12px; border-left: 1px dashed var(--line); }
 .fixed-tag { font-size: 11px; color: var(--dim); letter-spacing: 1px; border: 1px dashed rgba(255,255,255,.2); border-radius: 14px; padding: 4px 0; text-align: center; width: 200px; align-self: center; }
+
+/* 练琴台 (板面右侧竖栏: 调音器 + 节拍器) */
+.ptool { background: #16191f; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.ptool h3 { font-size: 13px; margin-bottom: 10px; }
+.ptool .dim { font-size: 11px; color: var(--dim); font-weight: 400; }
+.ptool .small { font-size: 10px; display: block; margin-top: 6px; line-height: 1.4; }
+.tuner-disp { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0 6px; min-height: 140px; justify-content: center; }
+.tuner-disp .t-note b { font-size: 44px; color: var(--txt); line-height: 1; font-weight: 700; }
+.tuner-disp .t-note span { font-size: 15px; color: var(--dim); margin-left: 3px; }
+.tuner-disp.on .t-note b { color: var(--acc); }
+.t-scale { position: relative; width: 220px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #5a7bd8, #3a414d 20%, #3a414d 80%, #d86a5a); }
+.t-scale::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: rgba(255,255,255,.5); }
+#tunerNeedle { position: absolute; top: -4px; left: 50%; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.7); transition: left .1s; }
+#tunerNeedle.ok { background: #67c46f; box-shadow: 0 0 8px rgba(103,196,111,.8); }
+.t-cents { font-size: 12px; color: var(--dim); font-family: Consolas, monospace; min-height: 16px; text-align: center; }
+.t-opt { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 6px 0 10px; font-size: 12px; color: var(--dim); }
+.t-opt select, .t-opt input { background: #101317; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; width: 64px; font-size: 12px; }
+.t-opt select { width: 108px; }
+/* 节拍器: 大数字 + 滑杆± + 圆点拍位 + 拍号± + 重音/定时 + 细分 + 测速 */
+.m-bpm { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.m-bpm b { font-size: 52px; line-height: 1; font-weight: 700; color: var(--txt); }
+.m-lab { font-size: 11px; color: var(--dim); border: 1px solid var(--line); background: #1a1e25; border-radius: 8px; padding: 2px 8px; }
+.m-term { font-size: 12px; color: var(--acc2); }
+.m-slider { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.m-slider input[type=range] { flex: 1; accent-color: #e8a33d; height: 4px; }
+.m-btn { background: #1a1e25; color: var(--txt); border: 1px solid var(--line); border-radius: 50%; width: 26px; height: 26px; font-size: 15px; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+.m-btn:hover { border-color: var(--acc); }
+.m-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; color: var(--dim); font-size: 12px; }
+.m-row b { color: var(--txt); font-size: 16px; min-width: 18px; text-align: center; }
+.chk { display: flex; align-items: center; gap: 4px; font-size: 11.5px; cursor: pointer; }
+.chk input[type=text] { background: #101317; color: var(--txt); border: 1px solid var(--line); border-radius: 6px; padding: 2px 5px; width: 44px; font-size: 11px; }
+.m-sub { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--dim); font-size: 12px; }
+.m-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.m-opts button { background: #101317; color: var(--txt); border: 1px solid var(--line); border-radius: 50%; width: 30px; height: 30px; font-size: 14px; cursor: pointer; padding: 0; }
+.m-opts button.on { background: var(--acc); border-color: var(--acc); color: #14161a; font-weight: 700; }
+#metroDots { display: flex; gap: 6px; }
+#metroDots i { width: 13px; height: 13px; border-radius: 50%; background: #2a2f37; border: 1px solid rgba(255,255,255,.14); transition: background .05s, box-shadow .05s; }
+#metroDots i.on { background: var(--acc); box-shadow: 0 0 8px rgba(232,163,61,.7); border-color: var(--acc); }
+#metroDots i:first-child.on { background: #67c46f; box-shadow: 0 0 8px rgba(103,196,111,.7); border-color: #67c46f; }
+
 .pedal.off { filter: grayscale(.7) brightness(.68); }
 .pedal .pname {
   font-size: 16px; font-weight: 700; letter-spacing: .5px; color: #0d0f12;
@@ -139,26 +180,6 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 #taShare { width: 100%; max-width: 720px; box-sizing: border-box; background: #16191f; color: var(--txt); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 11px; font-family: Consolas, monospace; resize: vertical; }
 .share-btns { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 
-/* 练琴台 */
-#practice { display: flex; gap: 18px; flex-wrap: wrap; align-items: stretch; }
-.ptool { flex: 1 1 320px; background: #16191f; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
-.ptool h3 { font-size: 13px; margin-bottom: 10px; }
-.ptool .dim { font-size: 11px; color: var(--dim); font-weight: 400; }
-.tuner-disp { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0 8px; min-height: 150px; justify-content: center; }
-.tuner-disp .t-note b { font-size: 44px; color: var(--txt); line-height: 1; font-weight: 700; }
-.tuner-disp .t-note span { font-size: 15px; color: var(--dim); margin-left: 3px; }
-.tuner-disp.on .t-note b { color: var(--acc); }
-.t-scale { position: relative; width: 220px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #5a7bd8, #3a414d 20%, #3a414d 80%, #d86a5a); }
-.t-scale::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: rgba(255,255,255,.5); }
-#tunerNeedle { position: absolute; top: -4px; left: 50%; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.7); transition: left .1s; }
-#tunerNeedle.ok { background: #67c46f; box-shadow: 0 0 8px rgba(103,196,111,.8); }
-.t-cents { font-size: 12px; color: var(--dim); font-family: Consolas, monospace; min-height: 16px; }
-.metro-row { display: flex; align-items: center; gap: 8px; padding: 14px 0 10px; flex-wrap: wrap; color: var(--dim); font-size: 12px; }
-.metro-row input, .metro-row select { background: #101317; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; width: 58px; font-size: 13px; }
-#metroDots { display: flex; gap: 6px; margin-left: 6px; }
-#metroDots i { width: 12px; height: 12px; border-radius: 50%; background: #2a2f37; transition: background .05s, box-shadow .05s; }
-#metroDots i.on { background: var(--acc); box-shadow: 0 0 8px rgba(232,163,61,.7); }
-#metroDots i:first-child.on { background: #67c46f; box-shadow: 0 0 8px rgba(103,196,111,.7); }
 .knob .klab.nowrap { white-space: nowrap; max-width: none; min-height: 13px; }  /* 开关类标签单行 (THRESHOLD 等也有充足空间时单行) */
 .knob.ro .klab::after { content: ' 只读'; font-size: 9px; color: #6f7783; }
 .knob .kv { font-size: 10.5px; color: var(--acc); font-family: Consolas, monospace; }
