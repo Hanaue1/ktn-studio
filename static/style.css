@@ -50,6 +50,10 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .pedal.bigbox.b3 .knobs { grid-template-columns: repeat(3, 58px); }
 .pedal.bigbox.b4 { width: 285px; height: 360px; }
 .pedal.bigbox.b4 .knobs { grid-template-columns: repeat(4, 58px); }
+.pedal.bigbox.b5 { width: 320px; }
+.pedal.bigbox.b5 .knobs { grid-template-columns: repeat(5, 58px); }
+.pedal.bigbox.b6 { width: 381px; }
+.pedal.bigbox.b6 .knobs { grid-template-columns: repeat(6, 58px); }
 .pedal.bigbox.b8 { width: 531px; height: 360px; }
 .pedal.bigbox.b8 .knobs { grid-template-columns: repeat(8, 58px); }
 .pedal.dense .knobs { gap: 1px 2px !important; }
@@ -57,7 +61,10 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .pedal.dense .knob svg { width: 38px; height: 32px; }
 .pedal.dense .knob .klab { display: none; }   /* 密排时隐藏标签 (悬停卡可看), 33 旋钮才能在 360 高内放下 */
 .pedal.dense .knob .kv { font-size: 8.5px; }
-.pedal.dense .footsw { width: 34px; height: 34px; margin-top: 4px; }
+.pedal.dense .footsw { width: 34px; height: 34px; margin-left: -17px; }
+.pedal.dense.r5 .knobs { gap: 0 2px; }   /* 5 排密排再压一档: 33 旋钮 (HARMONIST) 也能在开关线以上收尾 */
+.pedal.dense.r5 .knob svg { width: 34px; height: 27px; }
+.pedal.dense.r5 .knob .kv { font-size: 8px; line-height: 1.2; }
 .pedal.dense .psel { width: 150px; height: 28px; font-size: 12px; }
 .pedal.dense .pname { font-size: 14px; margin-top: 6px; padding: 1px 8px; }
 .pedal.dense .psub { font-size: 10.5px; min-height: 13px; max-width: 170px; }
@@ -150,12 +157,13 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .pedal .kbadge { position: absolute; top: 8px; left: 10px; font-size: 11px; color: rgba(255,255,255,.55); letter-spacing: .5px; }
 .pedal .led { position: absolute; top: 10px; right: 11px; width: 10px; height: 10px; border-radius: 50%; background: #333; }
 
-/* 脚踏开关 (真实单块 FOOTSWITCH) */
+/* 脚踏开关 (真实单块 FOOTSWITCH) — 绝对定位: 所有单块统一在块底同一水平线 (与 DLY 对齐), y 不随旋钮排数漂移 */
 .footsw {
-  margin-top: 6px; width: 42px; height: 42px; border-radius: 50%;
+  position: absolute; bottom: 45px; left: 50%; margin-left: -21px; z-index: 4;
+  width: 42px; height: 42px; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #4a4f57, #23262c 60%, #191b1f);
   border: 2.5px solid #565c66; box-shadow: 0 3px 6px rgba(0,0,0,.5), inset 0 1px 1px rgba(255,255,255,.2);
-  cursor: pointer; position: relative; flex: 0 0 auto;
+  cursor: pointer;
   transition: box-shadow .12s, border-color .12s;
 }
 .footsw::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a3f47, #20232a); }
@@ -164,7 +172,8 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .footsw.on { border-color: #ff6a48; box-shadow: 0 0 12px rgba(255,90,60,.55), 0 3px 6px rgba(0,0,0,.5); }
 .footsw.on::after { background: radial-gradient(circle at 40% 35%, #ff8a68, #b03520); }
 .alwayson {
-  margin-top: 8px; font-size: 11px; color: rgba(255,255,255,.5); letter-spacing: 1px;
+  position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: 11px; color: rgba(255,255,255,.5); letter-spacing: 1px;
   border: 1px dashed rgba(255,255,255,.28); border-radius: 20px; padding: 3px 12px;
 }
 
@@ -180,7 +189,7 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 
 /* GE-7 式垂直滑杆 (离散档位参数): 刻度槽 + 奶白拨块, 点击循环切档 (最高→第一) */
 .knob.steps { cursor: pointer; position: relative; }
-.knob.steps .fader { position: relative; width: 58px; margin: 8px auto 0; display: flex; justify-content: center; }
+.knob.steps .fader { position: relative; width: 58px; margin: 5px auto 0; display: flex; justify-content: center; }  /* 外距收紧: 滑杆单元格总高 ≈ 普通旋钮行, 不撑高所在排 */
 .knob.steps .fader-slot { position: relative; width: 12px; background: #12151a; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; box-shadow: inset 0 1px 3px rgba(0,0,0,.7); }
 .knob.steps .fader-slot::before { content: ''; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 3px; margin-left: -1.5px; background: #0a0c0f; border-radius: 2px; }
 .knob.steps .fthumb { position: absolute; left: 50%; top: 3px; width: 18px; height: 9px; margin-left: -9px; background: linear-gradient(180deg, #f2ead8, #cfc4a8); border: 1px solid #6b6250; border-radius: 45%; box-shadow: 0 1px 2px rgba(0,0,0,.6); z-index: 2; transition: top .12s; }
@@ -202,7 +211,7 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .share-btns { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 
 .knob .klab.nowrap { white-space: nowrap; max-width: none; min-height: 13px; }  /* 开关类标签单行 (THRESHOLD 等也有充足空间时单行) */
-.knob.ro .klab::after { content: ' 只读'; font-size: 9px; color: #6f7783; }
+.knob.ro .klab::after { content: '只读'; display: block; font-size: 9px; color: #6f7783; letter-spacing: 2px; }  /* 独立成行: 不再随长标签横向溢出块缘 (PRESENCE 裁字修复) */
 .knob .kv { font-size: 10.5px; color: var(--acc); font-family: Consolas, monospace; }
 .knob:hover .kv { color: #ffd28a; }
 .knob.ro { opacity: .42; cursor: not-allowed; }

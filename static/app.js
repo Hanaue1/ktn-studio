@@ -276,11 +276,11 @@ function makeSteps(sid, pd) {
   const min = pd.min, max = pd.max, N = max - min + 1;
   let val = getParam(sid, pd.name, min);
   const labels = N === 2 ? ['OFF', 'ON'] : Array.from({ length: N }, (_, i) => String(i + 1));
-  /* 槽高按档数拉伸 (每档 ≥10px), 拨块吸当前档; 刻度线每档一条, ≥4 档不标数字防挤 */
-  const slotH = Math.max(34, N * 10 + 8);
+  /* 槽高按档数拉伸 (每档 ≥10px) 但封顶 56: 滑杆单元格高度与普通旋钮行持平, 两排布局不越过底部开关线 */
+  const slotH = Math.min(56, Math.max(34, N * 10 + 8));
   const yOf = i => 3 + (slotH - 10) * (N === 1 ? 0 : i / (N - 1));
   const showNum = N >= 2 && N <= 3;
-  wrap.innerHTML = `<div class="fader" style="height:${slotH + 6}px">
+  wrap.innerHTML = `<div class="fader" style="height:${slotH + 2}px">
       <div class="fader-scale">${labels.map((lb, i) => `<i class="ftk" style="top:${(yOf(i) + 4.5).toFixed(1)}px"><b></b>${showNum ? lb : ''}</i>`).join('')}</div>
       <div class="fader-slot" style="height:${slotH}px"><span class="fthumb" style="top:${yOf(val - min).toFixed(1)}px"></span></div>
     </div><span class="klab nowrap">${pd.name}</span><span class="kv"></span>`;
@@ -319,7 +319,10 @@ function makeKnob(sid, pd) {
       <circle cx="${K_CX}" cy="${K_CY}" r="13.5" fill="#1b1e24" stroke="rgba(255,255,255,.22)"/>
       <line class="kptr" x1="${K_CX}" y1="14" x2="${K_CX}" y2="20.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
     </svg>
-    <span class="klab${(() => { const n = pd.name; return !n.includes(' ') && n.length <= 11 ? (n.length >= 9 ? ' nowrap sm' : ' nowrap') : ''; })()}">${pd.name}</span><span class="kv"></span>`;
+    <span class="klab${(() => { const n = pd.name;
+        if (!n.includes(' ') && n.length <= 11) return n.length >= 9 ? ' nowrap sm' : ' nowrap';
+        if (n.includes(' ') && n.length <= 15) return ' sm';   /* 长名缩字号保 2 行内, 杜绝 3 行把排高顶过底部开关线 */
+        return ''; })()}">${pd.name}</span><span class="kv"></span>`;
   let val = getParam(sid, pd.name, min);
   const kv = wrap.querySelector('.kv'), kp = wrap.querySelector('.kptr'), ka = wrap.querySelector('.kval');
   function paint() {
@@ -478,16 +481,18 @@ function knobListFor(id) {
   };
   return [...all.filter(n => !isStep(n)), ...all.filter(isStep)];
 }
-/* 大方块列数: 参数多则优先加宽而非拉长 */
+/* 大方块列数: >6 参数加宽; 分档让全尺寸旋钮不超过 2 排 (360 高内不侵占底部开关/下拉固定区) */
 function bigboxCols(n) {
-  let c = 3;
-  while (c < 8 && Math.ceil(n / c) > 3) c = c === 3 ? 4 : 8;
-  return Math.min(c, 8);
+  if (n <= 6) return 3;
+  if (n <= 8) return 4;
+  if (n <= 10) return 5;
+  if (n <= 12) return 6;
+  return 8;
 }
 function pedalUnitW(id) {
   const n = knobListFor(id).length;
   if (n <= 6) return 238;                      /* 标准块 200 + 连接 38 */
-  const w = { 3: 200, 4: 285, 8: 531 }[bigboxCols(n)] || 285;
+  const w = { 3: 200, 4: 285, 5: 320, 6: 381, 8: 531 }[bigboxCols(n)] || 285;
   return w + 38;
 }
 
@@ -528,11 +533,13 @@ function pedalEl(id, opts) {
   const stepNames = kdef.filter(isStepName);
   const knobNames = kdef.filter(n => !isStepName(n));
   const total = kdef.length;
-  /* 列数自适应: 360px 内容高 (约 3 排普通控件), 放不下则升 4/8 列, 再不行密排 */
-  let cols = 3;
-  while (cols < 8 && Math.ceil(total / cols) > 3) cols = cols === 3 ? 4 : cols + 4;
-  if (Math.ceil(total / cols) > 3) el.classList.add('dense');   /* 密排: mini 旋钮 */
-  if (total > 6 || cols > 3) el.classList.add('bigbox', 'b' + cols);
+  /* 列数自适应: 全尺寸旋钮排 2 排; 更多则密排 mini 旋钮 (5 排再压一档)。
+     脚踏开关/类型下拉绝对定位在块底固定水平线, 任何参数量都不会被遮挡 (v3.18 实测 7 参数 b3 溢出 47px) */
+  const cols = bigboxCols(total);
+  const rows = Math.ceil(total / cols);
+  if (rows > 2) el.classList.add('dense');
+  if (rows > 4) el.classList.add('r5');
+  if (total > 6) el.classList.add('bigbox', 'b' + cols);
   const knobs = document.createElement('div');
   knobs.className = 'knobs';
   stepNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });   /* 滑杆最左 */
@@ -592,7 +599,7 @@ function renderBoard() {
   $('#branchChk').checked = !!state.branch;
 
   /* 序列节点: [dp0] p1 [dp1] p2 ... p7 [dp7]  → 多行排放, 转行处画 SVG 跳线 */
-  /* 按实际宽度累计换行: 标准块 238 (200+连接38), 大方块 316 (278+38); DLY2/EQ 立架在板外 */
+  /* 按实际宽度累计换行: pedalUnitW 按各块参数量分档 (200/285/320/381/531 + 连接 38); DLY2/EQ 立架在板外 */
   const avail = $('#boardWrap').clientWidth - 84;
   const rows = [];
   let row = document.createElement('div');
@@ -1221,11 +1228,23 @@ let metro = null;
 const TEMPO_TERMS = [[40, ' Grave'], [60, ' Largo'], [76, ' Adagio'], [108, ' Andante 行板'], [120, ' Moderato'], [156, ' Allegro'], [176, ' Vivace'], [200, ' Presto'], [999, ' Prestissimo']];
 function tempoTerm(bpm) { for (const [lo, nm] of TEMPO_TERMS) if (bpm < lo) return nm.trim(); return ''; }
 function metroBeats() { return metro ? metro.beats : parseInt($('#beatNum').textContent) || 4; }
+/* 细分模式: steps = 每拍内击响时刻 (拍内比例位置), 支持均分组 + 附点(3:1) + 摇摆(2:1) 非均分 */
+const evenSteps = n => Array.from({ length: n }, (_, k) => k / n);
+const SUBDEFS = {
+  '1':  { sym: '♩',   nm: '四分',     steps: evenSteps(1), tip: '四分音符：每拍一响，标准节拍。' },
+  '2':  { sym: '♪',   nm: '八分',     steps: evenSteps(2), tip: '八分音符：每拍均分两响，训练半拍稳定度。' },
+  '3':  { sym: '♪³',  nm: '三连音',   steps: evenSteps(3), tip: '三连音：每拍均分三响，布鲁斯/融合律动的基础。' },
+  '4':  { sym: '♬',   nm: '十六分',   steps: evenSteps(4), tip: '十六分音符：每拍均分四响，颗粒感与拨弦稳定度训练。' },
+  '6':  { sym: '♪⁶',  nm: '六连音',   steps: evenSteps(6), tip: '六连音（十六分音符三连音）：每拍均分六响，速弹精准度训练。' },
+  '12': { sym: '♪¹²', nm: '十二连音', steps: evenSteps(12), tip: '十二连音（三十二分三连音）：每拍均分十二响，极限颗粒精度训练，建议慢速使用。' },
+  'd3': { sym: '♩.',  nm: '附点',     steps: [0, 0.75],  tip: '附点节奏：每拍 长-短 两响（3:1，0% 与 75% 处），附点八分+十六分组合训练。' },
+  'sw': { sym: '∿',   nm: '摇摆',     steps: [0, 2 / 3], tip: '摇摆 Swing：每拍 长-短 两响（2:1，0% 与 66.7% 处），布鲁斯/爵士摇曳律动；相当于三连音前两音相连。' },
+};
 function initMetro() {
   const $id = s => $(s);
   const bpmInput = $('#metroBpm'), num = $('#metroNum'), term = $('#metroTerm');
   const dotsWrap = $('#metroDots');
-  let beats = 4, subdivision = 1;
+  let beats = 4, subKey = '1';
   function paintDots() {
     dotsWrap.innerHTML = '';
     for (let i = 0; i < beats; i++) dotsWrap.appendChild(document.createElement('i'));
@@ -1244,16 +1263,16 @@ function initMetro() {
     b.onclick = () => {
       $id('#metroSub').querySelectorAll('button').forEach(x => x.classList.remove('on'));
       b.classList.add('on');
-      subdivision = parseInt(b.dataset.v);
+      subKey = b.dataset.v;
       if (metro) restartMetro();
     };
     /* 细分悬停说明卡 (与应用卡片同风格) */
-    const SUB_TIPS = { 1: '四分音符：每拍响一次，标准节拍。', 2: '八分音符：每拍响两次，训练半拍稳定度。', 3: '三连音：每拍均分三响，适合 swing/布鲁斯律动练习。', 4: '十六分音符：每拍响四次，高精度颗粒感训练。', 6: '附点：每拍按 长-短 切分（1:0.5 比例），训练附点节奏。' };
+    const d0 = SUBDEFS[b.dataset.v] || SUBDEFS['1'];
     b.addEventListener('mouseenter', () => {
       hideKnobCard();
       const card = document.createElement('div');
       card.className = 'kcard';
-      card.innerHTML = `<h4>细分 · ${b.textContent}</h4><div class="cl">${SUB_TIPS[b.dataset.v]}</div><div class="tp">点击切换细分模式，节拍运行时即时生效</div>`;
+      card.innerHTML = `<h4>细分 · ${d0.sym} ${d0.nm}</h4><div class="cl">${d0.tip}</div><div class="tp">点击切换细分模式，节拍运行时即时生效</div>`;
       document.body.appendChild(card);
       const r = b.getBoundingClientRect();
       const cw = 220, ch = card.offsetHeight || 90;
@@ -1284,6 +1303,7 @@ function initMetro() {
   };
   function stopMetro(silent) {
     if (!metro) return;
+    metro.stopped = true;   /* 让已排出去的圆点高亮回调失效 */
     metro.timer && clearInterval(metro.timer);
     metro.endTimer && clearTimeout(metro.endTimer);
     try { metro.ctx.close(); } catch (e) {}
@@ -1297,25 +1317,37 @@ function initMetro() {
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
     catch (e) { toast('此浏览器不支持 WebAudio', true); return; }
     const accentOn = $('#metroAccent').checked;
-    const beatsN = beats, sub = subdivision;
-    const m = { ctx, timer: null, endTimer: null, i: 0, beats: beatsN, sub, interval: 60000 / bpm / sub };
-    const tick = () => {
-      const beatIdx = Math.floor(m.i / sub), subPos = m.i % sub;
-      if (subPos === 0) {
-        const accent = beatIdx === 0 && accentOn;
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.frequency.value = accent ? 1568 : 1046;
-        g.gain.setValueAtTime(accent ? 0.5 : 0.3, ctx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(); o.stop(ctx.currentTime + 0.1);
-        const dots = [...dotsWrap.querySelectorAll('i')];
-        dots.forEach((d, k) => d.classList.toggle('on', k === beatIdx % beatsN));
-      }
-      m.i++;
+    if (ctx.state === 'suspended') ctx.resume();   /* 浏览器自动播放策略: 点击手势内恢复 */
+    const beatsN = beats, def = SUBDEFS[subKey] || SUBDEFS['1'];
+    const beatDur = 60 / bpm;
+    const m = { ctx, timer: null, endTimer: null, stopped: false, beats: beatsN, beat: 0, next: ctx.currentTime + 0.06 };
+    const play = (t, f, g0) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f;
+      g.gain.setValueAtTime(g0, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.1);
     };
-    tick();
-    m.timer = setInterval(tick, m.interval);
+    /* 预排程: 每 25ms 看前 0.12s, 按 AudioContext 时钟精确落点 —
+       拍点重响、细分轻响, 附点/摇摆等非均分切分同样按时值发声 (v3.18 旧版只加快计数器, 细分档实际不响) */
+    const schedule = () => {
+      while (m.next < ctx.currentTime + 0.12) {
+        const tBeat = m.next, idx = m.beat;
+        const acc = idx % beatsN === 0 && accentOn;
+        def.steps.forEach((st, k) =>
+          play(tBeat + st * beatDur, k === 0 ? (acc ? 1568 : 1046) : 784, k === 0 ? (acc ? 0.5 : 0.3) : 0.11));
+        const dly = Math.max(0, (tBeat - ctx.currentTime) * 1000);
+        setTimeout(() => {
+          if (m.stopped) return;
+          const dots = [...dotsWrap.querySelectorAll('i')];
+          dots.forEach((d, kk) => d.classList.toggle('on', kk === idx % beatsN));
+        }, dly);
+        m.beat++; m.next += beatDur;
+      }
+    };
+    schedule();
+    m.timer = setInterval(schedule, 25);
     /* 定时停止 (滑杆分钟数) */
     if ($('#metroTimer').checked) {
       const mins = parseInt($('#metroMinSlider').value) || 5;
