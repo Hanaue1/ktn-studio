@@ -30,7 +30,7 @@ const PEDALS = {
   ns:      { sec: 'ns',      name: 'NS',      color: '#5a8a5a', desc: '降噪' },
   fv:      { sec: null,      name: 'FV',      color: '#8a8a5a', desc: '音量踏板' },
   rev:     { sec: 'reverb',  name: 'REV',     color: '#4f7a9a', desc: '混响' },
-  tuner:   { sec: null,      name: 'TUNER',   color: '#233020', desc: '复刻 POLYTUNE' },
+  tuner:   { sec: null,      name: 'TUNER',   color: '#233020', desc: '流光调音' },
 };
 const KNOBPICK = {
   TWAH: ['SENS', 'FREQ', 'PEAK', 'EFFECT LEVEL'], AWAH: ['RATE', 'DEPTH', 'PEAK', 'EFFECT LEVEL'],
@@ -222,7 +222,7 @@ const BLOCK_TIPS = {
   rev: '混响：空间感的最后润色，通常放链尾。TIME 定空间大小，DENSITY 定密度（小板→大厅），EFFECT LEVEL 定湿度。日系轻音色建议低湿度短板混响。',
   delay2: '第二延迟：引擎内的独立备联延迟单元（固定链位、不参与拖拽排序）。常用来与主延迟组成双延迟声场：主延迟短反馈、它长间隔，后摇音海的另一半。',
   eq: '均衡：全局音色手术台（固定链位、不参与拖拽排序）。四段增益 + 总电平，用于弥补耳机/场地频响；小幅调整（±5）比大起大落更musical。',
-  tuner: '链头调音单块（复刻 TC POLYTUNE）：踩圆形开关开启，弹响任意弦，LED 流光居中变绿即为音准。音箱实时回传音高（BTS 调音协议逆向）；显示层支持移调与 A= 参考换算，音箱仍按标准音检测。真实效果器板上调音器习惯放链首，取干净原始信号调音。',
+  tuner: '链头调音单块：踩圆形开关开启，弹响任意弦，LED 流光居中变绿即为音准。音箱实时回传音高（BTS 调音协议逆向）；显示层支持移调与 A= 参考换算，音箱仍按标准音检测。真实效果器板上调音器习惯放链首，取干净原始信号调音。',
 };
 
 let KNOB_CARD = null;
@@ -618,7 +618,7 @@ function renderBoard() {
   const inj = jackEl('IN');
   inj.classList.add('jack-in');   /* 出流悬挂行首外侧, 两行单块 x 起点因此完全对齐 */
   row.appendChild(inj);
-  /* 链头 TUNER 调音单块 (复刻 POLYTUNE): 固定第一链位 IN → TUNER → 音色链, 不参与拖拽; 占宽计入行预算 */
+  /* 链头 TUNER 调音单块: 固定第一链位 IN → TUNER → 音色链, 不参与拖拽; 占宽计入行预算 */
   wUsed = 238;   /* TUNER(200) + 进线连线(38); 出线由首个 droppoint 自带 */
   row.appendChild(connEl());
   row.appendChild(getTunerPedal());
@@ -1166,7 +1166,7 @@ function initShareUI() {
   };
 }
 
-/* ---------- 链头 TUNER 调音单块 (复刻 POLYTUNE: LED 流光, 固定链头, 不参与拖拽) + 节拍器 ---------- */
+/* ---------- 链头 TUNER 调音单块 (LED 流光, 固定链头, 不参与拖拽) + 节拍器 ---------- */
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 let TUNER_EL = null;
 function getTunerPedal() {
@@ -1176,7 +1176,7 @@ function getTunerPedal() {
   el.dataset.pid = 'tuner';
   el.style.setProperty('--pc', '#233020');
   el.innerHTML = `<span class="kbadge">◆</span><span class="led" id="tunerLed" style="display:none"></span>
-    <span class="pname">TUNER</span><span class="psub">复刻 POLYTUNE · 流光调音</span>
+    <span class="pname">TUNER</span><span class="psub">LED 流光调音</span>
     <div class="tdisp off" id="tunerDisp">
       <div class="t-note2"><b id="tunerNote">--</b><span id="tunerOct"></span></div>
       <div class="t-stream" id="tunerStream"></div>
@@ -1194,13 +1194,13 @@ function getTunerPedal() {
   sw.onclick = e => { e.stopPropagation(); setTuner(!tunerOn); };
   el.appendChild(sw);
   el.querySelectorAll('.kbadge, .pname, .psub').forEach(x => {
-    x.addEventListener('mouseenter', () => showPedalCard(el, 'tuner', '复刻 POLYTUNE', null));
+    x.addEventListener('mouseenter', () => showPedalCard(el, 'tuner', 'LED 流光调音', null));
     x.addEventListener('mouseleave', hideKnobCard);
   });
   TUNER_EL = el;
   return el;
 }
-/* POLYTUNE 式 LED 流光: 全绿 = IN TUNE; 偏离时从中点向偏离方向点亮 (±10 cents 内绿、以外琥珀) */
+/* LED 流光显示: 全绿 = IN TUNE; 偏离时从中点向偏离方向点亮 (±10 cents 内绿、以外琥珀) */
 function paintStream(cents, just, clear) {
   const segs = [...document.querySelectorAll('#tunerStream i')];
   if (clear) { segs.forEach(s => { s.className = ''; }); return; }

@@ -160,7 +160,7 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 }
 .pedal .led.lit { background: var(--on); box-shadow: 0 0 8px rgba(86,194,113,.8); }
 
-/* 链头 TUNER 调音单块 (复刻 POLYTUNE: 墨绿机身 + 嵌入式 LED 屏 + 流光灯) */
+/* 链头 TUNER 调音单块 (墨绿机身 + 嵌入式 LED 屏 + 流光灯) */
 .tunerpedal .pname { background: rgba(255,255,255,.85); }
 .tunerpedal .tdisp {
   width: 176px; margin-top: 8px; padding: 7px 6px 5px; border-radius: 9px;
