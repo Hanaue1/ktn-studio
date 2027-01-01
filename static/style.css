@@ -113,12 +113,16 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .knob .klab { font-size: 11px; color: rgba(255,255,255,.72); text-align: center; line-height: 1.18; margin-top: 1px; min-height: 26px; max-width: 58px; white-space: normal; overflow-wrap: break-word; }  /* 允许两行换行, 长名如 EFFECT LEVEL 不再截断 */
 .knob .klab.nowrap { white-space: nowrap; max-width: none; min-height: 13px; }  /* 开关/短标签单行 */
 
-/* 分段档位开关 (2~5 档参数): 胶囊分段, 点击档位切换 */
+/* GE-7 式垂直滑杆开关 (2~5 档参数): 刻度槽 + 奶白拨块, 点击/拖动切档 */
 .knob.steps { cursor: pointer; }
-.knob.steps .seg { display: flex; margin: 14px auto 0; width: 54px; height: 20px; background: #1b1e24; border: 1px solid rgba(255,255,255,.22); border-radius: 10px; overflow: hidden; }
-.knob.steps .segp { flex: 1 1 0; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #8a919d; line-height: 1; transition: background .12s, color .12s; user-select: none; }
-.knob.steps .segp + .segp { border-left: 1px solid rgba(255,255,255,.12); }
-.knob.steps .segp.on { background: var(--acc); color: #14161a; font-weight: 700; }
+.knob.steps .fader { position: relative; width: 56px; margin: 10px auto 0; display: flex; justify-content: center; }
+.knob.steps .fader-slot { position: relative; width: 10px; height: 34px; background: #12151a; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; box-shadow: inset 0 1px 3px rgba(0,0,0,.7); }
+.knob.steps .fader-slot::before { content: ''; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 3px; margin-left: -1.5px; background: #0a0c0f; border-radius: 2px; }
+.knob.steps .fthumb { position: absolute; left: 50%; top: var(--ft, 3px); width: 17px; height: 9px; margin-left: -8.5px; background: linear-gradient(180deg, #f2ead8, #cfc4a8); border: 1px solid #6b6250; border-radius: 45%; box-shadow: 0 1px 2px rgba(0,0,0,.6); z-index: 2; transition: top .12s; }
+.knob.steps .fader-scale { position: absolute; right: calc(50% + 12px); top: 0; bottom: 0; width: 14px; }
+.knob.steps .ftk { position: absolute; right: 0; width: 14px; height: 3px; line-height: 0; transform: translateY(-1.5px); }
+.knob.steps .ftk b { display: inline-block; width: 5px; height: 2px; background: rgba(255,255,255,.45); border-radius: 1px; }
+.knob.steps .ftk::after { content: attr(data-lb); }
 .knob.steps .kv { color: var(--acc2); }
 .knob .klab.nowrap { white-space: nowrap; max-width: none; min-height: 13px; }  /* 开关类标签单行 (THRESHOLD 等也有充足空间时单行) */
 .knob.ro .klab::after { content: ' 只读'; font-size: 9px; color: #6f7783; }

@@ -267,38 +267,54 @@ function showPedalCard(el, id, sub, typeInf) {  hideKnobCard();
   KNOB_CARD = card;
 }
 
-/* 少档位参数 (2~5 档): 分段档位开关, 点击档位切换 */
+/* 少档位参数 (2~5 档): GE-7 式垂直滑杆开关 — 刻度槽 + 拨块, 点击/拖动切档 */
 function makeSteps(sid, pd) {
   const wrap = document.createElement('div');
   wrap.className = 'knob steps';
   const min = pd.min, max = pd.max, N = max - min + 1;
   let val = getParam(sid, pd.name, min);
   const labels = N === 2 ? ['OFF', 'ON'] : Array.from({ length: N }, (_, i) => String(i + 1));
-  wrap.innerHTML = `<div class="seg"></div><span class="klab nowrap">${pd.name}</span><span class="kv"></span>`;
-  const seg = wrap.querySelector('.seg'), kv = wrap.querySelector('.kv');
-  const segs = [];
-  labels.forEach((lb, i) => {
-    const d = document.createElement('span');
-    d.className = 'segp';
-    d.textContent = lb;
-    seg.appendChild(d);
-    segs.push(d);
-    d.addEventListener('pointerdown', async e => {
-      e.stopPropagation(); e.preventDefault();
-      if (pd.ro) return;
-      const nv = min + i;
-      if (nv === val) return;
-      paint(nv);
-      const r = await api('/api/param', { section: sid, param: pd.name, val: nv });
-      if (!r.ok) { paint(val); toast('写入失败: ' + (r.err || '未知'), true); return; }
-      val = nv;
-      updateParamUI(sid, pd.name, val, true);
-    });
-  });
+  /* 槽高 34, 档位等距分布; thumb 定位到当前档 (自顶向下 OFF/1 → ON/N, 如 GE-7 推子) */
+  const H = 34, PAD = 3;
+  const yOf = i => PAD + (H - 2 * PAD - 6) * (i / (N - 1)) - PAD;
+  wrap.innerHTML = `<div class="fader" style="height:${H + 6}px">
+      <div class="fader-scale">${labels.map((lb, i) => `<i class="ftk" data-i="${i}" style="top:${(yOf(i) + 3).toFixed(1)}px"><b></b>${N > 2 && !isNaN(lb) ? lb : ''}</i>`).join('')}</div>
+      <div class="fader-slot"><span class="fthumb"></span></div>
+    </div><span class="klab nowrap">${pd.name}</span><span class="kv"></span>`;
+  const kv = wrap.querySelector('.kv'), thumb = wrap.querySelector('.fthumb'), fader = wrap.querySelector('.fader');
   function paint(v) {
-    segs.forEach((d, i) => d.classList.toggle('on', min + i === v));
+    thumb.style.top = (3 + v - min - 0).toFixed(1) + 'px';
+    thumb.parentNode.style.setProperty('--ft', yOf(v - min).toFixed(1) + 'px');
     kv.textContent = labels[v - min];
   }
+  async function setTo(nv) {
+    if (pd.ro || nv === val || nv < min || nv > max) return;
+    paint(nv);
+    const r = await api('/api/param', { section: sid, param: pd.name, val: nv });
+    if (!r.ok) { paint(val); toast('写入失败: ' + (r.err || '未知'), true); return; }
+    val = nv;
+    updateParamUI(sid, pd.name, val, true);
+  }
+  /* 点击槽/刻度 → 最近档 */
+  fader.addEventListener('pointerdown', e => {
+    e.stopPropagation(); e.preventDefault();
+    const sr = fader.querySelector('.fader-slot').getBoundingClientRect();
+    const t = Math.max(0, Math.min(1, (e.clientY - sr.top - 3) / (sr.height - 6)));
+    setTo(min + Math.round(t * (N - 1)));
+  });
+  /* 拖动拨块 */
+  const dragMove = e => {
+    const sr = fader.querySelector('.fader-slot').getBoundingClientRect();
+    const t = Math.max(0, Math.min(1, (e.clientY - sr.top - 3) / (sr.height - 6)));
+    const nv = min + Math.round(t * (N - 1));
+    if (nv !== val) paint(nv);
+  };
+  const dragUp = () => { removeEventListener('pointermove', dragMove); removeEventListener('pointerup', dragUp); };
+  thumb.addEventListener('pointerdown', e => {
+    e.stopPropagation(); e.preventDefault();
+    addEventListener('pointermove', dragMove);
+    addEventListener('pointerup', dragUp, { once: true });
+  });
   paint(val);
   wrap.addEventListener('mouseenter', () => showKnobCard(wrap, sid, pd, () => labels[val - min]));
   wrap.addEventListener('mouseleave', hideKnobCard);
