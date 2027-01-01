@@ -85,17 +85,39 @@ class Device:
             if mac is None:
                 mac = None
                 await asyncio.sleep(0.3)  # WinRT 栈冷却
-                devs = await BleakScanner.discover(timeout=12)
-                for d in devs:
-                    if d.name and 'KATANA' in d.name.upper() and 'MIDI' in d.name.upper():
-                        mac = d.address; break
-                if mac is None:
+                # 持续扫描 + 回调实时匹配: KATANA-AIR 的 BLE-MIDI 广播常不进 discover 缓存
+                found = asyncio.Event()
+                hit = {}
+                def _on_dev(d, _adv=None):
+                    n = (d.name or '') if hasattr(d, 'name') else (getattr(_adv, 'local_name', None) or '')
+                    nu = (n or '').upper()
+                    if mac is None and n and 'KATANA' in nu and 'MIDI' in nu:
+                        hit['mac'] = d.address; found.set()
+                import warnings
+                scanner = BleakScanner(detection_callback=_on_dev)
+                await scanner.start()
+                try:
+                    for _ in range(80):   # 最多等 16s
+                        await asyncio.sleep(0.2)
+                        if found.is_set(): break
+                    await scanner.stop()
+                finally:
+                    try: await scanner.stop()
+                    except Exception: pass
+                # 回退: 扫描结果里再找一遍 (含不带 MIDI 后缀的)
+                if 'mac' not in hit:
+                    devs = await BleakScanner.discover(timeout=6)
                     for d in devs:
-                        if d.name and 'KATANA' in d.name.upper():
-                            mac = d.address; break
-                if mac is None:
+                        if d.name and 'KATANA' in d.name.upper() and 'MIDI' in d.name.upper():
+                            hit['mac'] = d.address; break
+                    if 'mac' not in hit:
+                        for d in devs:
+                            if d.name and 'KATANA' in d.name.upper():
+                                hit['mac'] = d.address; break
+                if 'mac' not in hit:
                     self.status = '未找到 KATANA-AIR (确认音箱开机 / 手机App未占用蓝牙)'
                     return False
+                mac = hit['mac']
             self.mac = mac
             # 连接重试 (WinRT 偶发 E_ABORT)
             last = None
@@ -171,6 +193,7 @@ class Device:
         await self._send(rol(0x12, a, list(data)))
 
 DEV_ = Device()
+CONNECT_LOCK = asyncio.Lock()   # 连接/扫描串行化: WinRT 下双扫描互扰会导致一直找不到设备
 
 # ---------------- 参数模型 (raw = 显示值 - min) ----------------
 CHAIN_BLOBS = {
@@ -762,7 +785,8 @@ class Handler(BaseHTTPRequestHandler):
             back = await DEV_.rq(addr, len(data), wait=0.4, tries=2)
             return {'ok': back is not None and bytes(back[:len(data)]) == data, 'back': bytes(back).hex() if back else ''}
         if path == '/api/connect':
-            ok = await DEV_.connect(body.get('mac'))
+            async with CONNECT_LOCK:   # 与后台自动连接串行, 防并发双扫描互扰 (WinRT)
+                ok = await DEV_.connect(body.get('mac'))
             return {'ok': ok, 'status': DEV_.status}
         if path == '/api/chain_order':
             order = list(body.get('order') or [])
@@ -918,10 +942,15 @@ def _autoconnect_worker():
         try:
             if not DEV_.connected:
                 DEV_.status = '正在搜索 KATANA-AIR…'
-                run_async(DEV_.connect(None))
+                run_async(_autoconnect_once())
         except Exception:
             DEV_.status = '自动连接等待中…'
         _t.sleep(10 if DEV_.connected else 6)
+
+async def _autoconnect_once():
+    async with CONNECT_LOCK:
+        if DEV_.connected: return   # 已被手动连接抢先
+        await DEV_.connect(None)
 
 def _make_tray_icon_image():
     from PIL import Image, ImageDraw
@@ -954,8 +983,17 @@ def _run_tray(url):
         pass  # 无托盘环境 (SSH/精简系统) 时静默
 
 def main():
-    port = 8230
-    httpd = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    # 通用性: 8230 被占则自动顺延到 8231-8240 (避免与旧实例/他人软件冲突)
+    port = None
+    for p in range(8230, 8241):
+        try:
+            httpd = ThreadingHTTPServer(('127.0.0.1', p), Handler)
+            port = p
+            break
+        except OSError:
+            continue
+    if port is None:
+        print('端口 8230-8240 均被占用, 无法启动'); return
     url = 'http://127.0.0.1:%d' % port
     print('=' * 52)
     print('  KTN Studio  ·  KATANA-AIR 调音台')

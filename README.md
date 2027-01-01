@@ -7,8 +7,8 @@
 
 ## 启动
 
-**方式一（推荐）：独立软件**
-双击桌面快捷方式「KTN Studio」或 `dist\KTNStudio.exe`——自动打开浏览器 `http://127.0.0.1:8230`，后台自动搜索并连接音箱，系统托盘留有图标（打开界面 / 退出），无需安装 Python。语法库等可写数据保存在 exe 同目录。重新打包：`pyinstaller --noconfirm --onefile --noconsole --name KTNStudio --icon ktn-icon.ico --collect-all bleak --collect-all winrt --hidden-import pystray._win32 --hidden-import PIL --add-data "static;static" --add-data "address_map.json;." --add-data "effects_db.json;." ktn_studio.py`
+**方式一（推荐·下载即用）：独立软件**
+到 [Releases](https://github.com/Hanaue1/ktn-studio/releases) 下载 `KTNStudio.exe`（Windows 10/11 64 位，免安装，~36MB），双击即可——自动打开浏览器 `http://127.0.0.1:823x`（端口被占时自动顺延），后台自动搜索并连接音箱，系统托盘留有图标（打开界面 / 退出）。无需 Python；语法库/用户预设等可写数据保存在 exe 同目录，可随 exe 一起备份迁移。 defender SmartScreen 提示时选「仍要运行」（未签名的个人项目）。
 
 **方式二：源码运行**
 ```
@@ -16,7 +16,14 @@ python ktn_studio.py
 ```
 
 > 依赖：`pip install bleak pystray`（源码方式需要；独立 exe 已内置）
-> 音箱须开机、且手机 BTS App 未占用蓝牙连接。
+> 蓝牙要求：电脑需支持 BLE（蓝牙 4.0+）；音箱须开机且**未连接手机 BTS App**（连着手机时音箱停止广播，电脑永远扫不到）；若一直搜索不到，先在手机 BTS 里断开连接，或在音箱上重新进入蓝牙模式。
+
+## 适用范围与限制
+
+- 硬件：BOSS KATANA-AIR（一代）；协议对 KATANA-AIR EX / GEN 2 未验证，不保证兼容
+- AMP 面板与 FV 音量踏板为物理旋钮/实时踏板，蓝牙不可控（板上是只读回显）；其余 7 个链上单块 + DLY2/EQ 全部可遥控
+- 全部写入仅进入临时（编辑中）音色，断电/重连 BTS 即还原，零砖机风险
+- Windows 专用（WinRT 蓝牙栈）；macOS/Linux 理论可跑源码（bleak 跨平台），未测试
 
 ## 功能
 
@@ -93,6 +100,8 @@ BOOSTER 23 失真 + 3 WAH（含 HM-2 / MT-2 / T-SCREAM / CENTA OD 复刻）· FX
 | `user_presets.json` | 用户自定义预设（自建菜单 + 内建覆盖版），可备份分享 |
 
 ## 技术备忘
+
+- 从源码打包 exe：`pyinstaller --noconfirm --onefile --noconsole --name KTNStudio --icon ktn-icon.ico --collect-all bleak --collect-all winrt --hidden-import pystray._win32 --hidden-import PIL --add-data "static;static" --add-data "address_map.json;." --add-data "effects_db.json;." ktn_studio.py`
 
 - 协议：`F0 41 00 00000050 [11查询/12写入] 地址×4 数据… 校验 F7`，校验=`(128-Σ)&0x7F`
 - 两个地址空间：**System**（基址 `0x00000000`，AMP 面板 GAIN=0x421…）与 **Patch/Temporary**（`0x60000000`）；用户音色槽 `0x10000000` 起
