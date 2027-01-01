@@ -319,7 +319,7 @@ function makeKnob(sid, pd) {
       <circle cx="${K_CX}" cy="${K_CY}" r="13.5" fill="#1b1e24" stroke="rgba(255,255,255,.22)"/>
       <line class="kptr" x1="${K_CX}" y1="14" x2="${K_CX}" y2="20.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
     </svg>
-    <span class="klab${pd.name.length <= 10 ? ' nowrap' : ''}">${pd.name}</span><span class="kv"></span>`;
+    <span class="klab${(() => { const n = pd.name; return !n.includes(' ') && n.length <= 11 ? (n.length >= 9 ? ' nowrap sm' : ' nowrap') : ''; })()}">${pd.name}</span><span class="kv"></span>`;
   let val = getParam(sid, pd.name, min);
   const kv = wrap.querySelector('.kv'), kp = wrap.querySelector('.kptr'), ka = wrap.querySelector('.kval');
   function paint() {
@@ -461,15 +461,30 @@ function jackEl(label) {
   d.innerHTML = `<div class="ring"></div>${label}`;
   return d;
 }
-/* 单块旋钮列表: 与高级面板参数完全一致 — ≤6 标准块, ≥7 大方块 (4 列全显) */
+/* 单块旋钮列表: 与高级面板参数一致; 普通旋钮先排, 滑杆集中排尾部 (不交错) */
 function knobListFor(id) {
   const P = PEDALS[id];
   if (!P.sec) return [];
+  let all = [];
   if (P.sec === 'fx1' || P.sec === 'fx2') {
     const t = secState(P.sec).type, tn = FXP && FXP.types[String(t)];
-    return (tn && tn.params) ? tn.params.map(p => p.n) : [];
+    all = (tn && tn.params) ? tn.params.map(p => p.n) : [];
+  } else {
+    all = PEDAL_KNOBS[P.sec] || [];
   }
-  return PEDAL_KNOBS[P.sec] || [];
+  const isStep = n => {
+    const pd = normPd(P.sec, n);
+    return pd && !pd.ro && !pd.big && (pd.max - pd.min) >= 1 && (pd.max - pd.min) <= 8;
+  };
+  return [...all.filter(n => !isStep(n)), ...all.filter(isStep)];
+}
+/* 大方块列数: 参数多则优先加宽而非拉长 */
+function bigboxCols(n) { return n <= 8 ? 4 : n <= 24 ? 6 : 8; }
+function pedalUnitW(id) {
+  const n = knobListFor(id).length;
+  if (n <= 6) return 238;                      /* 标准块 200 + 连接 38 */
+  const w = { 4: 285, 6: 408, 8: 531 }[bigboxCols(n)];   /* 大方块块宽 + 连接 38 */
+  return w + 38;
 }
 
 function pedalEl(id, opts) {
@@ -503,16 +518,24 @@ function pedalEl(id, opts) {
     x.addEventListener('mouseleave', hideKnobCard);
   });
 
-  /* 旋钮 */
+  /* 旋钮与滑杆分区: 滑杆集中到底部横排 (不与旋钮交错, 保证旋钮列对齐) */
+  const kdef = knobListFor(id);
+  const isStepName = n => { const pd = P.sec && normPd(P.sec, n); return pd && !pd.ro && !pd.big && (pd.max - pd.min) >= 1 && (pd.max - pd.min) <= 8; };
+  const knobNames = kdef.filter(n => !isStepName(n));
+  const stepNames = kdef.filter(isStepName);
+  const total = kdef.length;
+  if (total > 6) { const c = bigboxCols(total); el.classList.add('bigbox', 'b' + c); }   /* 参数多优先加宽 */
   const knobs = document.createElement('div');
-  const kdef = knobListFor(id);   /* >6 个自动转大方块 (4 列网格) */
-  if (kdef.length > 6) el.classList.add('bigbox');
-  knobs.className = 'knobs' + (kdef.length === 2 ? ' knobs2' : '');   /* 两旋钮: 左右对称拉开 */
-  kdef.forEach(n => {
-    const pd = P.sec && normPd(P.sec, n);
-    if (pd) knobs.appendChild(makeKnob(P.sec, pd));
-  });
+  knobs.className = 'knobs' + (knobNames.length === 2 && !stepNames.length ? ' knobs2' : '');
+  knobNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });
   if (knobs.children.length) el.appendChild(knobs);
+  if (stepNames.length) {
+    el.classList.add('hasfaders');
+    const fs = document.createElement('div');
+    fs.className = 'faders';
+    stepNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) fs.appendChild(makeKnob(P.sec, pd)); });
+    el.appendChild(fs);
+  }
 
   /* 脚踏开关 / 常开 (由 META.has_sw 驱动, 与设备连接状态解耦) */
   if (P.sec && META.sections[P.sec] && META.sections[P.sec].has_sw) {
@@ -585,7 +608,7 @@ function renderBoard() {
   inj.classList.add('jack-in');   /* 出流悬挂行首外侧, 两行单块 x 起点因此完全对齐 */
   row.appendChild(inj);
   order.forEach((pid, i) => {
-    const unit = knobListFor(pid).length > 6 ? 316 : 238;
+    const unit = pedalUnitW(pid);
     if (inRow > 0 && wUsed + unit > avail) newRow();   /* 放不下即转行 (每行至少 1 块) */
     const dp = connEl('droppoint' + (hideHead ? ' rowhead' : ''));
     hideHead = false;
@@ -1102,6 +1125,109 @@ async function refresh() {
   } catch (e) { console.warn(e); }
 }
 
+/* ---------- 分享音色 (分享码) ---------- */
+function initShareUI() {
+  const ta = $('#taShare');
+  $('#btnToneExport').onclick = async () => {
+    const r = await api('/api/tone_export', {});
+    if (!r.ok) { toast('导出失败: ' + (r.err || ''), true); return; }
+    const code = 'KTN1.' + btoa(unescape(encodeURIComponent(JSON.stringify(r.tone))));
+    ta.value = code;
+    ta.select();
+    try { document.execCommand('copy'); toast('分享码已生成并复制 ✓ 发给琴友即可'); }
+    catch (e) { toast('分享码已生成, 请手动全选复制'); }
+  };
+  $('#btnToneImport').onclick = async () => {
+    const code = ta.value.trim();
+    if (!code.startsWith('KTN1.')) { toast('分享码应以 KTN1. 开头', true); return; }
+    let tone;
+    try { tone = JSON.parse(decodeURIComponent(escape(atob(code.slice(5))))); }
+    catch (e) { toast('分享码解析失败', true); return; }
+    const r = await api('/api/tone_apply', { tone });
+    if (r.ok) { toast('音色已写入音箱 ✓ (满意可「另存为预设」留档)'); refresh(); }
+    else toast('写入失败: ' + (r.err || ''), true);
+  };
+}
+
+/* ---------- 练琴台: 调音器 (KATANA-AIR 实时音高) + 节拍器 ---------- */
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+let tunerOn = false, tunerTimer = null;
+async function setTuner(on) {
+  const r = await api('/api/tuner', { on: on ? 1 : 0 });
+  if (!r.ok) { toast('调音器: ' + (r.err || '失败'), true); return false; }
+  tunerOn = on;
+  $('#btnTuner').textContent = on ? '关闭调音器' : '开启调音器';
+  $('#tunerDisp').classList.toggle('on', on);
+  if (on) {
+    tunerTimer = setInterval(pollTuner, 150);
+  } else {
+    clearInterval(tunerTimer); tunerTimer = null;
+    $('#tunerNote').textContent = '--'; $('#tunerOct').textContent = '';
+    $('#tunerCents').textContent = '弹响任意弦';
+    $('#tunerNeedle').style.left = '50%'; $('#tunerNeedle').classList.remove('ok');
+  }
+  return true;
+}
+async function pollTuner() {
+  try {
+    const t = await api('/api/tuner_state');
+    const fresh = t && t.ts && (Date.now() / 1000 - t.ts) < 1.2;
+    if (!tunerOn) return;
+    if (!fresh || !t.note) {
+      $('#tunerNote').textContent = '--'; $('#tunerOct').textContent = '';
+      $('#tunerCents').textContent = fresh ? '弹响任意弦' : '等待数据…';
+      $('#tunerNeedle').classList.remove('ok');
+      return;
+    }
+    /* note: 音名编号 (0=无法判定, 其余 %12 → 音名); pitch: 0~10000, 5000=准; just: 准音 (BTS tuner_controller 协议) */
+    $('#tunerNote').textContent = NOTE_NAMES[t.note % 12];
+    $('#tunerOct').textContent = ' octave ' + (Math.floor(t.note / 12) - 1);
+    const cents = Math.round((t.pitch - 5000) / 100);   /* 10000 制 → ±50 音分 */
+    $('#tunerCents').textContent = (t.just ? '● IN TUNE' : (cents > 0 ? '+' : '') + cents + ' cents ' + (cents > 0 ? '(偏高, 弦松一点)' : '(偏低, 弦紧一点)'));
+    const cl = Math.max(-50, Math.min(50, cents));
+    $('#tunerNeedle').style.left = (50 + cl * 0.9) + '%';
+    $('#tunerNeedle').classList.toggle('ok', !!t.just);
+  } catch (e) { /* 断连时静默 */ }
+}
+
+let metro = null;
+function initMetro() {
+  const btn = $('#btnMetro');
+  btn.onclick = () => {
+    if (metro) {
+      clearInterval(metro.timer);
+      try { metro.ctx.close(); } catch (e) {}
+      metro = null;
+      btn.textContent = '开始';
+      [...document.querySelectorAll('#metroDots i')].forEach(d => d.classList.remove('on'));
+      return;
+    }
+    const bpm = Math.max(30, Math.min(280, parseInt($('#metroBpm').value) || 90));
+    const beats = Math.max(2, Math.min(6, parseInt($('#metroBeat').value) || 4));
+    let ctx;
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch (e) { toast('此浏览器不支持 WebAudio', true); return; }
+    const m = { ctx, timer: null, i: 0 };
+    const tick = () => {
+      const accent = m.i === 0;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = accent ? 1568 : 1046;
+      g.gain.setValueAtTime(accent ? 0.45 : 0.28, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.1);
+      const dots = [...document.querySelectorAll('#metroDots i')];
+      dots.forEach((d, k) => d.classList.toggle('on', k === m.i % beats));
+      m.i++;
+    };
+    tick();
+    m.timer = setInterval(tick, 60000 / bpm);
+    metro = m;
+    btn.textContent = '停止';
+  };
+  $('#metroBpm').onchange = () => { if (metro) { const b = metro; metro = null; b.timer && clearInterval(b.timer); try { b.ctx.close(); } catch (e) {} $('#metroBpm').blur(); btn.textContent = '开始'; [...document.querySelectorAll('#metroDots i')].forEach(d => d.classList.remove('on')); } };
+}
+
 /* ---------- 启动 ---------- */
 (async function init() {
   META = await api('/api/meta');
@@ -1110,6 +1236,9 @@ async function refresh() {
   UP = await api('/api/user_presets');
   renderBoard();
   buildPresets();
+  initShareUI();
+  initMetro();
+  $('#btnTuner').onclick = () => setTuner(!tunerOn);
   buildChains();
   buildSections();
   pollStatus();

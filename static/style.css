@@ -44,8 +44,13 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 #board { display: flex; flex-direction: column; gap: 52px; padding: 18px 8px 12px 72px; position: relative; }  /* 52px 行距 = 走线通道两侧各余 20px+; 左衬 72px 供 IN 悬挂, 两行首块对齐 */
 .brow { display: flex; align-items: center; min-height: 240px; position: relative; }
 .brow + .brow { margin-top: 4px; }
-.pedal.bigbox { width: 278px; height: auto; min-height: 360px; }  /* 大方块: 7+ 参数全显, 高度自适应 (编程大机架风) */
+.pedal.bigbox { height: auto; min-height: 360px; }  /* 大方块: 参数多优先加宽 (多列) 而非拉长 */
 .pedal.bigbox .knobs { grid-template-columns: repeat(4, 58px); justify-content: center; }
+.pedal.bigbox.b4 { width: 285px; }
+.pedal.bigbox.b6 { width: 408px; }
+.pedal.bigbox.b6 .knobs { grid-template-columns: repeat(6, 58px); }
+.pedal.bigbox.b8 { width: 531px; }
+.pedal.bigbox.b8 .knobs { grid-template-columns: repeat(8, 58px); }
 
 .conn { flex: 0 0 38px; min-width: 38px; align-self: stretch; display: flex; align-items: center; justify-content: center; }  /* 38 = 连线26+箭头15-3, 与 flex 基数一致避免被内容宽度撑大 */
 .conn::before { content: ''; width: 26px; height: 4px; background: var(--cable); border-radius: 2px; }
@@ -123,6 +128,37 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .knob.steps .ftk { position: absolute; right: 0; width: 12px; height: 2px; font-size: 8px; line-height: 8px; color: rgba(255,255,255,.5); white-space: nowrap; transform: translateY(-4px); }
 .knob.steps .ftk b { display: inline-block; width: 5px; height: 2px; background: rgba(255,255,255,.45); border-radius: 1px; margin-right: 2px; vertical-align: middle; }
 .knob.steps .kv { color: var(--acc2); }
+.knob .klab.sm { font-size: 10px; letter-spacing: 0; }  /* 9~11 字符长名单行缩小防溢出 (THRESHOLD/FREQUENCY 等) */
+
+/* 滑杆集中带: 块底横排 */
+.pedal.hasfaders { height: auto; min-height: 360px; }
+.faders { display: flex; gap: 10px; justify-content: center; margin-top: 6px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,.14); }
+
+/* 分享码 */
+#shareBlock { padding: 0 0 6px; }
+#taShare { width: 100%; max-width: 720px; box-sizing: border-box; background: #16191f; color: var(--txt); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 11px; font-family: Consolas, monospace; resize: vertical; }
+.share-btns { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+
+/* 练琴台 */
+#practice { display: flex; gap: 18px; flex-wrap: wrap; align-items: stretch; }
+.ptool { flex: 1 1 320px; background: #16191f; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.ptool h3 { font-size: 13px; margin-bottom: 10px; }
+.ptool .dim { font-size: 11px; color: var(--dim); font-weight: 400; }
+.tuner-disp { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0 8px; min-height: 150px; justify-content: center; }
+.tuner-disp .t-note b { font-size: 44px; color: var(--txt); line-height: 1; font-weight: 700; }
+.tuner-disp .t-note span { font-size: 15px; color: var(--dim); margin-left: 3px; }
+.tuner-disp.on .t-note b { color: var(--acc); }
+.t-scale { position: relative; width: 220px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #5a7bd8, #3a414d 20%, #3a414d 80%, #d86a5a); }
+.t-scale::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: rgba(255,255,255,.5); }
+#tunerNeedle { position: absolute; top: -4px; left: 50%; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.7); transition: left .1s; }
+#tunerNeedle.ok { background: #67c46f; box-shadow: 0 0 8px rgba(103,196,111,.8); }
+.t-cents { font-size: 12px; color: var(--dim); font-family: Consolas, monospace; min-height: 16px; }
+.metro-row { display: flex; align-items: center; gap: 8px; padding: 14px 0 10px; flex-wrap: wrap; color: var(--dim); font-size: 12px; }
+.metro-row input, .metro-row select { background: #101317; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; width: 58px; font-size: 13px; }
+#metroDots { display: flex; gap: 6px; margin-left: 6px; }
+#metroDots i { width: 12px; height: 12px; border-radius: 50%; background: #2a2f37; transition: background .05s, box-shadow .05s; }
+#metroDots i.on { background: var(--acc); box-shadow: 0 0 8px rgba(232,163,61,.7); }
+#metroDots i:first-child.on { background: #67c46f; box-shadow: 0 0 8px rgba(103,196,111,.7); }
 .knob .klab.nowrap { white-space: nowrap; max-width: none; min-height: 13px; }  /* 开关类标签单行 (THRESHOLD 等也有充足空间时单行) */
 .knob.ro .klab::after { content: ' 只读'; font-size: 9px; color: #6f7783; }
 .knob .kv { font-size: 10.5px; color: var(--acc); font-family: Consolas, monospace; }

@@ -77,6 +77,7 @@ class Device:
     def __init__(self):
         self.loop = None; self.client = None; self.fq = None
         self.connected = False; self.status = '未连接'; self.mac = None
+        self.tuner = None   # 调音器实时数据 {note, pitch(0~10000, 5000=准), just}
 
     async def connect(self, mac=None):
         if not HAS_BLEAK:
@@ -153,6 +154,17 @@ class Device:
 
     def _on_rx(self, s, d):
         for f in self.asm.feed(bytes(d)):
+            # 调音器实时推动帧: addr 0x7F000300, 6 字节 [note, pitch4(nibble), just] (BTS tuner_controller 逆向)
+            try:
+                if len(f) >= 18 and f[1] == 0x41 and bytes(f[8:12]) == bytes([0x7F, 0x00, 0x03, 0x00]):
+                    dd = bytes(f[12:-1])
+                    if len(dd) >= 6:
+                        self.tuner = {'note': dd[0], 'just': dd[5] == 1,
+                                      'pitch': ((dd[1] & 0x0F) << 12) | ((dd[2] & 0x0F) << 8) | ((dd[3] & 0x0F) << 4) | (dd[4] & 0x0F),
+                                      'ts': time.time()}
+                    continue
+            except Exception:
+                pass
             self.fq.put_nowait(f)
 
     async def _send(self, msg):
@@ -755,6 +767,8 @@ class Handler(BaseHTTPRequestHandler):
                                        for m, songs in USER_PRESETS['menus'].items()},
                             'overrides': {m: {s: '自定义覆盖 · ' + (p.get('ts') or '') for s, p in songs.items()}
                                           for m, songs in USER_PRESETS['overrides'].items()}})
+            elif self.path == '/api/tuner_state':
+                self._json(DEV_.tuner or {})
             elif self.path == '/api/state':
                 if not DEV_.connected:
                     self._json({'error': '设备未连接'}, 200)
@@ -789,6 +803,22 @@ class Handler(BaseHTTPRequestHandler):
             async with CONNECT_LOCK:   # 与后台自动连接串行, 防并发双扫描互扰 (WinRT)
                 ok = await DEV_.connect(body.get('mac'))
             return {'ok': ok, 'status': DEV_.status}
+        if path == '/api/tuner':
+            # RUNNING_MODE 0x7F000002: 0=PLAY 1=TUNER (BTS running_mode_controller 逆向); 设备激活后从 0x7F000300 推送实时音分
+            if not DEV_.connected: return {'ok': False, 'err': '设备未连接'}
+            on = 1 if body.get('on') else 0
+            if on: DEV_.tuner = None
+            await DEV_.wr(0x7F000002, [on])
+            return {'ok': True, 'on': bool(on)}
+        if path == '/api/tone_export':
+            pr, err = await capture_preset()
+            if err: return {'ok': False, 'err': '读取当前音色失败: ' + err}
+            return {'ok': True, 'tone': pr}
+        if path == '/api/tone_apply':
+            tone = body.get('tone')
+            if not isinstance(tone, dict) or not any(k for k in tone if k not in ('ts',)):
+                return {'ok': False, 'err': '分享码内容无效'}
+            return await apply_user_preset(tone, '分享导入', '音色')
         if path == '/api/chain_order':
             order = list(body.get('order') or [])
             branch = bool(body.get('branch', False))

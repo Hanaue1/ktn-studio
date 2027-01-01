@@ -32,6 +32,37 @@
   <h2 class="bar">预设音色（音色菜单 → 歌曲 · 可保存/更新自己的预设）</h2>
   <div id="presets"></div>
 
+  <h2 class="bar">分享音色（分享码互传）</h2>
+  <div id="shareBlock">
+    <textarea id="taShare" rows="3" placeholder="导出：生成当前音色的分享码发给琴友；导入：粘贴 KTN1. 开头的分享码并点导入"></textarea>
+    <div class="share-btns">
+      <button id="btnToneExport" class="primary">导出当前音色为分享码</button>
+      <button id="btnToneImport">导入分享码到音箱</button>
+    </div>
+    <div class="boardhint" style="margin-top:8px">分享码包含效果器链顺序与全部单块参数（AMP 面板/FV 除外，两者不可遥控）；写入的是临时音色，接收方导入后可另存为自己的预设。</div>
+  </div>
+
+  <h2 class="bar">练琴台（调音器 · 节拍器）</h2>
+  <div id="practice">
+    <div class="ptool">
+      <h3>调音器 <span class="dim">读取 KATANA-AIR 实时音高 (与手机 BTS 同源)</span></h3>
+      <div class="tuner-disp" id="tunerDisp">
+        <div class="t-note"><b id="tunerNote">--</b><span id="tunerOct"></span></div>
+        <div class="t-scale"><i id="tunerNeedle"></i></div>
+        <div class="t-cents" id="tunerCents">弹响任意弦</div>
+      </div>
+      <button id="btnTuner" class="primary">开启调音器</button>
+    </div>
+    <div class="ptool">
+      <h3>节拍器</h3>
+      <div class="metro-row">BPM <input type="number" id="metroBpm" value="90" min="30" max="280"> 拍/小节
+        <select id="metroBeat"><option>4</option><option>3</option><option>6</option><option>5</option><option>2</option></select>
+        <div id="metroDots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <button id="btnMetro" class="primary">开始</button>
+    </div>
+  </div>
+
   <details class="advanced">
     <summary>高级参数面板（链型 blob / 全参数表）</summary>
     <div id="chainbar"></div>
