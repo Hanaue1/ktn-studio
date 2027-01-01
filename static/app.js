@@ -213,7 +213,7 @@ const BLOCK_TIPS = {
   fx1: 'MOD 调制效果槽①：合唱、相位、颤音、压缩等 37 种效果，为音色加“运动感”。经典位置在过载后、混响前——合唱让音色变宽，相位适合复古扫频，压缩适合清音律动。',
   fx2: 'MOD 调制效果槽②：与 FX1 同表 37 种效果，可叠 FX1 组出复杂声场（如 2x2CHORUS 双段合唱）。拖到延迟前/后会改变它听起来的性格。',
   dly: '延迟：回声与空间感的骨架。TIME 定间隔，FEEDBACK 定重复次数，EFFECT LEVEL 定湿度。放在 AMP 后（Loop 位置）回声干净无染色，放 AMP 前则回声跟着一起过载，更复古。',
-  amp: '音箱模拟：整条链的心脏。调法：先 GAIN 定清音→破音的量，再 BASS/MIDDLE/TREBLE/PRESENCE 塑形，最后 VOLUME 定音量。面板等效转动实体旋钮（实时区，VOLUME 可当总音量用）。并行分支 (div) 模式下本段与干声并行汇合，更通透。',
+  amp: '音箱面板：音色的心脏，但 AIR 的 AMP 段是物理旋钮直控（区别于 KATANA-50/100）——板上 6 个旋钮为实时位置回显（只读），请在音箱上转动；调法：先 GAIN 定清音→破音量，再 BASS/MIDDLE/TREBLE/PRESENCE 塑形，VOLUME 定总音量。并行分支 (div) 模式下本段与干声并行汇合，更通透。',
   ns: '降噪：无演奏时把信号“门”住。放链尾 (AMP 后) 拦音箱底噪是出厂默认；拖到链头可拦拾音器哼声（单线圈有意义）。THRESHOLD 定门限——太大误伤尾音，RELEASE 定关门快慢。',
   fv: '音量踏板：实时踏板控制总音量（无远程参数，不上板）。',
   rev: '混响：空间感的最后润色，通常放链尾。TIME 定空间大小，DENSITY 定密度（小板→大厅），EFFECT LEVEL 定湿度。日系轻音色建议低湿度短板混响。',
@@ -229,7 +229,7 @@ function showKnobCard(wrap, sid, pd, getVal) {
     (pd.name.endsWith('GAIN') ? 'EQ 频段增益：提升/衰减该频段。' : '该效果的参数，作用取决于所在效果类型。');
   const unit = pd.big ? 'ms' : '';
   let extra;
-  if (pd.ro && sid === 'amp') extra = '蓝牙不可写：此地址被音箱固件保护（已实测多种写法全部被引擎拦截），请在音箱面板上调整。';
+  if (pd.ro && sid === 'amp') extra = '只读：AMP 面板为物理旋钮直控音色（实测 BLE 写入不驱动 DSP，官方 BTS 同样不支持）；此处实时回显旋钮位置，请在音箱上调整。';
   else if (pd.ro) extra = '该参数地址受引擎保护，只读。';
   else extra = '在旋钮上按住并上下拖动即可调整。';
   const card = document.createElement('div');
@@ -490,7 +490,7 @@ function pedalEl(id, opts) {
       typeInf = typeInfo(secMeta.has_type, idx);
     }
   }
-  if (id === 'amp') sub = '音箱面板·实验';
+  if (id === 'amp') sub = '音箱面板·只读回显';
 
   el.innerHTML = `<span class="kbadge">${opts.static ? '◆' : '☰'}</span><span class="led" style="display:none"></span>
     <span class="pname">${P.name}</span><span class="psub">${sub}</span>`;

@@ -212,9 +212,10 @@ SECTIONS = {
 def sec_base(sec):
     return sec.get('base', BASE_PATCH)
 
-# AMP 面板 0x423(BASS) 被引擎单字节保护: 改用区域读, BASS 标记只读
+# AMP 面板 0x420-0x426 实测定性: 该区是物理旋钮位置回显(手转旋钮回读即变, BLE 写入回读虽跟随但音色不变化,
+# 且官方 BTS for KATANA-AIR 不提供 AMP 面板编辑; AIR 的 AMP 为物理旋钮直控), 全段只读不误导致虚假可控
 SECTIONS['amp']['region'] = (0x420, 10)
-SECTIONS['amp']['params'] = [dict(p, ro=(p['name'] == 'BASS')) for p in SECTIONS['amp']['params']]
+SECTIONS['amp']['params'] = [dict(p, ro=True) for p in SECTIONS['amp']['params']]
 
 # ---- FX 按类型参数表 (从 BTS address_map 解析) ----
 # 类型 id → 参数段 token; 33-36 隐藏效果参数地址未知
