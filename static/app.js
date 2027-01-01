@@ -125,6 +125,9 @@ function kArc(a0, a1) {
 function makeKnob(sid, pd) {
   const wrap = document.createElement('div');
   wrap.className = 'knob' + (pd.ro ? ' ro' : '');
+  if (pd.ro) wrap.title = sid === 'amp'
+    ? 'BASS：引擎固件保护 (0x423 写入被拒·已实测单字节/多字节全部过滤)，蓝牙不可写；请在音箱面板上调整'
+    : '此参数地址受引擎保护，只读';
   const min = pd.min, max = pd.max, unit = pd.big ? 'ms' : '';
   const [tx0, ty0] = kpt(K_R, -135);
   wrap.innerHTML = `

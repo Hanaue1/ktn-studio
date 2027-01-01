@@ -54,7 +54,7 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 .conn.droppoint.highlight::before { box-shadow: 0 0 10px var(--acc); }
 
 .pedal {
-  flex: 0 0 auto; width: 200px; height: 334px;
+  flex: 0 0 auto; width: 200px; height: 360px;
   border-radius: 14px 14px 16px 16px; position: relative;
   background: linear-gradient(178deg, var(--pc, #2a2f37) 0%, #16181c 88%);
   border: 1px solid rgba(255,255,255,.08);
@@ -100,7 +100,8 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 /* 旋钮 (SVG 弧形) */
 .knob { width: 58px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
 .knob svg { display: block; }
-.knob .klab { font-size: 11px; color: rgba(255,255,255,.72); text-align: center; line-height: 1.15; margin-top: 1px; white-space: nowrap; overflow: hidden; max-width: 58px; }
+.knob .klab { font-size: 11px; color: rgba(255,255,255,.72); text-align: center; line-height: 1.18; margin-top: 1px; min-height: 26px; max-width: 58px; white-space: normal; overflow-wrap: break-word; }  /* 允许两行换行, 长名如 EFFECT LEVEL 不再截断 */
+.knob.ro .klab::after { content: ' 只读'; font-size: 9px; color: #6f7783; }
 .knob .kv { font-size: 10.5px; color: var(--acc); font-family: Consolas, monospace; }
 .knob:hover .kv { color: #ffd28a; }
 .knob.ro { opacity: .42; cursor: not-allowed; }
