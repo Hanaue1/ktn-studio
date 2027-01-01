@@ -73,10 +73,17 @@ def parse(frame):
     return {'cmd': frame[7], 'addr': frame[8:12], 'data': frame[12:-1], 'ok': checksum(frame[8:-1]) == frame[-1]}
 
 # ---------------- 设备会话 ----------------
+def midi_addr(addr):
+    """32位地址 → 4 字节 SysEx (大端, 各字节 ≤0x7F)。
+    v3.0 起旧版曾硬编码首字节 0x60 (Patch 基址), 对 System 0x0000xxxx 与命令区 0x7Fxxxxxx 全部错位——
+    调音器 RUNNING_MODE(0x7F000002) 实写进 Patch 0x60000002, 调音模式从未开启 (v3.21 修复)"""
+    return [(addr >> 24) & 0x7F, (addr >> 16) & 0x7F, (addr >> 8) & 0x7F, addr & 0x7F]
+
 class Device:
     def __init__(self):
         self.loop = None; self.client = None; self.fq = None
         self.connected = False; self.status = '未连接'; self.mac = None
+        self.hb_task = None   # 保活心跳任务 (设备 ~30-60s 无主机活动会结束编辑器会话)
         self.tuner = None   # 调音器实时数据 {note, pitch(0~10000, 5000=准), just}
 
     async def connect(self, mac=None):
@@ -153,11 +160,25 @@ class Device:
                     self.status = '已连接但设备无应答'; return False
             self.connected = True
             self.status = '已连接 %s' % mac
+            if self.hb_task: self.hb_task.cancel()
+            self.hb_task = asyncio.ensure_future(self._heartbeat())
             return True
         except Exception as e:
             self.connected = False
             self.status = '连接失败: %s' % str(e)[:80]
             return False
+
+    async def _heartbeat(self):
+        """主机保活心跳: 设备端约 30~60s 无主机活动会静默结束编辑器会话 (TUNER 推送断流,
+        实测开启调音后 ~40s 推送停止)。BTS App connection_monitor 每 10s 发 Identity Request, 照抄"""
+        while True:
+            await asyncio.sleep(10)
+            try:
+                if not self.client or not self.client.is_connected:
+                    break
+                await self._send(bytes([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7]))   # Universal Device Inquiry
+            except Exception:
+                pass   # 心跳失败不伤主流程, 下轮再试 (设备会回 Identity Reply 进 fq, 会被后续 rq 清掉)
 
     def _on_rx(self, s, d):
         for f in self.asm.feed(bytes(d)):
@@ -189,7 +210,7 @@ class Device:
     async def rq(self, addr, size, wait=0.4, tries=3):
         if self.fq is None or not self.client or not self.client.is_connected:
             raise RuntimeError('设备未连接')
-        a = [0x60, (addr >> 16) & 0x7F, (addr >> 8) & 0x7F, addr & 0x7F]
+        a = midi_addr(addr)
         sz = [0, 0, (size >> 8) & 0x7F, size & 0x7F]
         for _ in range(tries):
             while not self.fq.empty():
@@ -208,8 +229,7 @@ class Device:
         return None
 
     async def wr(self, addr, data):
-        a = [0x60, (addr >> 16) & 0x7F, (addr >> 8) & 0x7F, addr & 0x7F]
-        await self._send(rol(0x12, a, list(data)))
+        await self._send(rol(0x12, midi_addr(addr), list(data)))
 
 DEV_ = Device()
 CONNECT_LOCK = asyncio.Lock()   # 连接/扫描串行化: WinRT 下双扫描互扰会导致一直找不到设备
@@ -815,9 +835,21 @@ class Handler(BaseHTTPRequestHandler):
             # RUNNING_MODE 0x7F000002: 0=PLAY 1=TUNER (BTS running_mode_controller 逆向); 设备激活后从 0x7F000300 推送实时音分
             if not DEV_.connected: return {'ok': False, 'err': '设备未连接'}
             on = 1 if body.get('on') else 0
-            if on: DEV_.tuner = None
-            await DEV_.wr(0x7F000002, [on])
-            return {'ok': True, 'on': bool(on)}
+            try:
+                if on:
+                    # 实测设备行为: TUNER 开启后仅在有输入信号时推送 0x7F000300 (静音环境仅开启瞬间一帧乃至零帧,
+                    # 音箱待机时整段无响应); RUNNING_MODE 写后读回恒 0 不能用作校验 → 写两遍 + 短暂缓冲, 不以帧到达作为成败判据
+                    DEV_.tuner = None
+                    await DEV_.wr(0x7F000002, [1])
+                    await asyncio.sleep(0.15)
+                    await DEV_.wr(0x7F000002, [1])
+                    await asyncio.sleep(0.15)
+                    return {'ok': True, 'on': True}
+                else:
+                    await DEV_.wr(0x7F000002, [0])
+                    return {'ok': True, 'on': False}
+            except Exception as e:
+                return {'ok': False, 'err': str(e)[:120]}
         if path == '/api/tone_export':
             pr, err = await capture_preset()
             if err: return {'ok': False, 'err': '读取当前音色失败: ' + err}

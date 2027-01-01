@@ -1236,9 +1236,10 @@ async function pollTuner() {
     const t = await api('/api/tuner_state');
     const fresh = t && t.ts && (Date.now() / 1000 - t.ts) < 1.2;
     if (!tunerOn) return;
-    if (!fresh || !t.note) { 
+    if (!fresh || !t.note) {
       $('#tunerNote').textContent = '--'; $('#tunerOct').textContent = '';
-      $('#tunerCents').textContent = fresh ? '弹响任意弦' : '等待数据…';
+      /* 静音时设备不推送帧 (实测固有行为): 有过帧但静默=正常待弹; 从未收到=待机/未开启 */
+      $('#tunerCents').textContent = !fresh && t.ts ? '静音 · 弹响任意弦' : (fresh ? '弹响任意弦' : '等待数据… (音箱未应答, 可能在待机)');
       paintStream(0, false, true);
       return;
     }
