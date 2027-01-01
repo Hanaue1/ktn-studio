@@ -55,6 +55,74 @@ const PEDAL_KNOBS = {
   ns: ['THRESHOLD', 'RELEASE'],
 };
 
+/* 旋钮参数用途说明 (悬停卡片展示) */
+const PARAM_TIPS = {
+  'DRIVE': '过载量：往右拧失真更重、颗粒感更强；清音转向左。',
+  'TONE': '音色明暗：往右更亮、往左更暗，影响整体亮度。',
+  'BOTTOM': '低频补偿：往右拧低频更厚实，低音弦更饱满。',
+  'SOLO': '独奏开关：开启后切换到独奏音色。',
+  'SOLO LEVEL': '独奏音量：SOLO 开启时补偿的音量。',
+  'EFFECT LEVEL': '效果电平：该效果混入的音量，越大越“湿”，0 即听不到效果。',
+  'DIRECT MIX': '干信号直通：原始吉他声与效果声的混合比例。',
+  'TIME': '延迟时间：两次回声之间的间隔（毫秒）。',
+  'FEEDBACK': '反馈：回声重复次数，越大余音越长，过大易啸叫。',
+  'HIGH CUT': '回声高频切：切掉回声中的高频，让回声更暗、更复古自然。',
+  'DENSITY': '混响密度：空间感的厚实度，越大越像小而紧的房间。',
+  'GAIN': '增益：从清音到破音的总驱动量，音箱音色的核心。',
+  'VOLUME': '总音量：音箱输出大小，调大声而不改变音色。',
+  'BASS': '低频：低音弦的厚度与人声音段的下盘。',
+  'MIDDLE': '中频：中音厚度，演出穿透力与领奏存在感的关键。',
+  'TREBLE': '高频：明亮度，单线圈言听上的“清甜感”。',
+  'PRESENCE': '通透度：超高频，控制声音的通透与颗粒边界。',
+  'THRESHOLD': '阈值：只有超过该值的信号才被放行/压缩；降噪中越大越不灵敏。',
+  'RELEASE': '释放：信号停止后效果关闭的快慢；越快收尾越干净。',
+  'RATE': '速率：调制波动的快慢，合唱/骤音的摆动速度。',
+  'DEPTH': '深度：调制波动的幅度，越大效果越明显。',
+  'LEVEL': '电平：该效果输出音量。',
+  'SENS': '灵敏度：触弦后效果的触发难易，越小越容易被触发。',
+  'RISE TIME': '起音时间：从静音到响起的渐入速度（慢起音效果核心参数）。',
+  'SUSTAIN': '延音：压缩后音符持续的长短，越大越长。',
+  'ATTACK': '起音：压缩对拨弦瞬态的反应，高值保留指弹颗粒。',
+  'PEAK': '峰值：滤波扫频的共鸣强度，越大“鸡叫”越尖。',
+  'FREQ': '滤波频率：扫频的中心频点。',
+  'FREQUENCY': '频率：环调制的载波频率，决定金属感的音高。',
+  'PEDAL POS': '踏板位置：当前踏板所在位置。',
+  'PEDAL MIN': '踏板最小位：踏板踩到底对应的最小值。',
+  'PEDAL MAX': '踏板最大位：踏板抬起到顶对应的最大值。',
+  'RATIO': '压缩比：压缩强度，越大动态越平。',
+  'RESONANCE': '共鸣：滤波器的尖峰锐度，越大越“啸叫感”。',
+  'CUTOFF': '截止频率：滤波开始衰减的频点。',
+  'FILTER DEPTH': '滤波深度：滤波器随输入摆动的幅度。',
+  'SYNTH LEVEL': '合成音电平：合成音色的音量。',
+  'BODY': '琴体感：模拟木吉他的共鸣厚度。',
+  'LOW': '低频：低频段增益。', 'HIGH': '高频：高频段增益。',
+  'WAVE SHAPE': '波形：骤音的波形形状。',
+  'TRIGGER SENS': '触发灵敏度：节奏切分效果的触发难度。',
+  'SPEED': '速度：相位/骤音扫动速度。',
+  'MANUAL': '手动相位：扫频的中心位置。',
+  'WIDTH': '宽度：扫频覆盖的频宽。',
+  'REGEN.': '再生反馈：效果反馈回输入的量。',
+  'LOW RATE': '低频段速率：双段合唱中低频段的摆动速度。',
+  'LOW DEPTH': '低频段深度：双段合唱中低频段的摆动幅度。',
+  'HIGH RATE': '高频段速率：双段合唱中高频段的摆动速度。',
+  'HIGH DEPTH': '高频段深度：双段合唱中高频段的摆动幅度。',
+  'HIGH LEVEL': '高频段电平：双段合唱中高频段的音量。',
+  'PS1:PITCH': '移调音程：升/降的半音数。',
+  'PS1:FINE': '移调微调：音程的微调，用于非标准音。',
+  'PS1:LEVEL': '移调声电平：移调后的声音音量。',
+  'PS1:FEEDBACK': '移调反馈：移调声循环的量。',
+  'HR1:LEVEL': '和声 1 音量：第一和声音阶的音量。',
+  'HR2:LEVEL': '和声 2 音量：第二和声音阶的音量。',
+  'HR1:FEEDBACK': '和声 1 反馈：第一和声循环的量。',
+  'HR2:FEEDBACK': '和声 2 反馈：第二和声循环的量。',
+  'LOW GAIN': '低频段增益：EQ 低频频段提升/衰减。',
+  'LOW-MID GAIN': '中低频段增益：EQ 中低频提升/衰减。',
+  'HIGH-MID GAIN': '中高频段增益：EQ 中高频提升/衰减。',
+  'HIGH CUT (EQ)': 'EQ 高频切：切掉指定频率以上部分。',
+  'LOW CUT': '低频切：切掉指定频率以下部分，让音色更干净。',
+  'LEVEL (EQ)': 'EQ 总电平：均衡后的音量补偿。',
+};
+
 let state = { sections: {} };
 function secState(sid) { return (state.sections || {})[sid] || {}; }
 function getParam(sid, name, mn) {
@@ -122,12 +190,37 @@ function kArc(a0, a1) {
   const [x0, y0] = kpt(K_R, a0), [x1, y1] = kpt(K_R, a1);
   return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${K_R} ${K_R} 0 ${(a1 - a0) > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
 }
+/* ---------- 旋钮悬停说明卡 (与类型下拉卡片同风格) ---------- */
+let KNOB_CARD = null;
+function hideKnobCard() { if (KNOB_CARD) { KNOB_CARD.remove(); KNOB_CARD = null; } }
+function showKnobCard(wrap, sid, pd, getVal) {
+  hideKnobCard();
+  const tip = PARAM_TIPS[pd.name] ||
+    (pd.name.endsWith('GAIN') ? 'EQ 频段增益：提升/衰减该频段。' : '该效果的参数，作用取决于所在效果类型。');
+  const unit = pd.big ? 'ms' : '';
+  let extra;
+  if (pd.ro && sid === 'amp') extra = '蓝牙不可写：此地址被音箱固件保护（已实测多种写法全部被引擎拦截），请在音箱面板上调整。';
+  else if (pd.ro) extra = '该参数地址受引擎保护，只读。';
+  else extra = '在旋钮上按住并上下拖动即可调整。';
+  const card = document.createElement('div');
+  card.className = 'kcard';
+  card.innerHTML = `<h4>${pd.name}${pd.ro ? '<span class="kro">只读</span>' : ''}</h4>` +
+    `<div class="cl">${tip}</div>` +
+    `<div class="st">范围 ${pd.min} ~ ${pd.max}${unit} · 当前 ${getVal()}${unit}</div>` +
+    `<div class="tp">${extra}</div>`;
+  document.body.appendChild(card);
+  const r = wrap.getBoundingClientRect();
+  const cw = 226, ch = card.offsetHeight || 100;
+  let x = Math.max(8, Math.min(r.left + r.width / 2 - cw / 2, innerWidth - cw - 8));
+  let y = r.bottom + 8;
+  if (y + ch > innerHeight - 8) y = Math.max(8, r.top - ch - 8);
+  card.style.left = x + 'px'; card.style.top = y + 'px';
+  KNOB_CARD = card;
+}
+
 function makeKnob(sid, pd) {
   const wrap = document.createElement('div');
   wrap.className = 'knob' + (pd.ro ? ' ro' : '');
-  if (pd.ro) wrap.title = sid === 'amp'
-    ? 'BASS：引擎固件保护 (0x423 写入被拒·已实测单字节/多字节全部过滤)，蓝牙不可写；请在音箱面板上调整'
-    : '此参数地址受引擎保护，只读';
   const min = pd.min, max = pd.max, unit = pd.big ? 'ms' : '';
   const [tx0, ty0] = kpt(K_R, -135);
   wrap.innerHTML = `
@@ -149,6 +242,8 @@ function makeKnob(sid, pd) {
     kv.textContent = val + unit;
   }
   paint();
+  wrap.addEventListener('mouseenter', () => showKnobCard(wrap, sid, pd, () => val));
+  wrap.addEventListener('mouseleave', hideKnobCard);
   let tmr = null;
   wrap.addEventListener('pointerdown', e => {
     if (pd.ro) return;
@@ -304,7 +399,6 @@ function pedalEl(id) {
 
   /* 旋钮 */
   const knobs = document.createElement('div');
-  knobs.className = 'knobs';
   let kdef = [];
   if (P.sec && (P.sec === 'fx1' || P.sec === 'fx2')) {
     const t = secState(P.sec).type, tn = FXP.types[String(t)];
@@ -315,6 +409,7 @@ function pedalEl(id) {
   } else if (P.sec && PEDAL_KNOBS[P.sec]) {
     kdef = PEDAL_KNOBS[P.sec];
   }
+  knobs.className = 'knobs' + (kdef.length === 2 ? ' knobs2' : '');   /* 两旋钮: 左右对称拉开 */
   kdef.forEach(n => {
     const pd = P.sec && normPd(P.sec, n);
     if (pd) knobs.appendChild(makeKnob(P.sec, pd));
