@@ -1,7 +1,7 @@
 # KTN Studio —— BOSS KATANA-AIR 效果器板
 
 基于 BLE MIDI 协议逆向（Model ID `00000050`）的 KATANA-AIR 直控调音软件。
-对标 Hotone / BOSS Tone Studio 的**效果器单块（pedalboard）**编辑体验，深色主题，本地运行，无需安装。
+**效果器单块（pedalboard）**式编辑体验，深色主题，本地运行，无需安装。
 
 ![KTN Studio](ktn-icon.ico)
 
