@@ -193,6 +193,18 @@ function kArc(a0, a1) {
   return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${K_R} ${K_R} 0 ${(a1 - a0) > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
 }
 /* ---------- 旋钮悬停说明卡 (与类型下拉卡片同风格) ---------- */
+/* 单块用途介绍 (悬停头部显示) */
+const BLOCK_TIPS = {
+  booster: '过载/失真单块：决定音色的“脏”与力度。放在链首（吉他后）最自然，模拟真实效果器板上“单块过载推音箱”的经典接法。轻 DRIVE 当 Boost 提升音量与颗粒，重 DRIVE 就是主失真。',
+  fx1: 'MOD 调制效果槽①：合唱、相位、颤音、压缩等 37 种效果，为音色加“运动感”。经典位置在过载后、混响前——合唱让音色变宽，相位适合复古扫频，压缩适合清音律动。',
+  fx2: 'MOD 调制效果槽②：与 FX1 同表 37 种效果，可叠 FX1 组出复杂声场（如 2x2CHORUS 双段合唱）。拖到延迟前/后会改变它听起来的性格。',
+  dly: '延迟：回声与空间感的骨架。TIME 定间隔，FEEDBACK 定重复次数，EFFECT LEVEL 定湿度。放在 AMP 后（Loop 位置）回声干净无染色，放 AMP 前则回声跟着一起过载，更复古。',
+  amp: '音箱模拟：整条链的心脏。调法：先 GAIN 定清音→破音的量，再 BASS/MIDDLE/TREBLE/PRESENCE 塑形，最后 VOLUME 定音量。面板等效转动实体旋钮（实时区，VOLUME 可当总音量用）。并行分支 (div) 模式下本段与干声并行汇合，更通透。',
+  ns: '降噪：无演奏时把信号“门”住。放链尾 (AMP 后) 拦音箱底噪是出厂默认；拖到链头可拦拾音器哼声（单线圈有意义）。THRESHOLD 定门限——太大误伤尾音，RELEASE 定关门快慢。',
+  fv: '音量踏板：实时踏板控制总音量（无远程参数，不上板）。',
+  rev: '混响：空间感的最后润色，通常放链尾。TIME 定空间大小，DENSITY 定密度（小板→大厅），EFFECT LEVEL 定湿度。日系轻音色建议低湿度短板混响。',
+};
+
 let KNOB_CARD = null;
 function hideKnobCard() { if (KNOB_CARD) { KNOB_CARD.remove(); KNOB_CARD = null; } }
 function showKnobCard(wrap, sid, pd, getVal) {
@@ -213,6 +225,25 @@ function showKnobCard(wrap, sid, pd, getVal) {
   document.body.appendChild(card);
   const r = wrap.getBoundingClientRect();
   const cw = 226, ch = card.offsetHeight || 100;
+  let x = Math.max(8, Math.min(r.left + r.width / 2 - cw / 2, innerWidth - cw - 8));
+  let y = r.bottom + 8;
+  if (y + ch > innerHeight - 8) y = Math.max(8, r.top - ch - 8);
+  card.style.left = x + 'px'; card.style.top = y + 'px';
+  KNOB_CARD = card;
+}
+
+function showPedalCard(el, id, sub, typeInf) {  hideKnobCard();
+  const P = PEDALS[id];
+  const tip = BLOCK_TIPS[id] || '';
+  let html = `<h4>${P.name}${sub && sub !== P.desc ? ` <span class="ksub">${sub}</span>` : ''}</h4>`;
+  if (typeInf) html += `<div class="ktyp">复刻 ${typeInf.clone} · ${typeInf.style}</div>`;
+  html += `<div class="cl">${tip}</div><div class="tp">拖住单块空白处可改变链序 · 底部胶囊切换效果类型 · 旋钮悬停有参数讲解</div>`;
+  const card = document.createElement('div');
+  card.className = 'kcard';
+  card.innerHTML = html;
+  document.body.appendChild(card);
+  const r = el.getBoundingClientRect();
+  const cw = 250, ch = card.offsetHeight || 120;
   let x = Math.max(8, Math.min(r.left + r.width / 2 - cw / 2, innerWidth - cw - 8));
   let y = r.bottom + 8;
   if (y + ch > innerHeight - 8) y = Math.max(8, r.top - ch - 8);
@@ -383,21 +414,25 @@ function pedalEl(id) {
   const secMeta = P.sec ? META.sections[P.sec] : null;
   const ss = P.sec ? secState(P.sec) : {};
 
-  let sub = P.desc, title = P.name + ' · ' + P.desc + '\n可拖动排序';
+  let sub = P.desc;
+  let typeInf = null;
   if (P.sec && secMeta && secMeta.has_type) {
     const idx = ss.type;
     if (idx !== undefined && idx !== null && typeNames(secMeta.has_type)[idx]) {
       sub = typeNames(secMeta.has_type)[idx];
-      const inf = typeInfo(secMeta.has_type, idx);
-      if (inf) title = `${P.name} · ${sub}\n复刻: ${inf.clone}\n风格: ${inf.style}\n${inf.tip}`;
+      typeInf = typeInfo(secMeta.has_type, idx);
     }
   }
   if (id === 'amp') sub = '音箱面板·实验';
-  if (id === 'fv') title = 'FV · 表情踏板（实时踏板，无远程参数）';
 
   el.innerHTML = `<span class="kbadge">☰</span><span class="led" style="display:none"></span>
-    <span class="pname">${P.name}</span><span class="psub" title="${title.replace(/"/g, '&quot;')}">${sub}</span>`;
-  el.title = title;
+    <span class="pname">${P.name}</span><span class="psub">${sub}</span>`;
+
+  /* 单块悬停介绍: 头部区域 (☰/名称/副标) */
+  el.querySelectorAll('.kbadge, .pname, .psub').forEach(x => {
+    x.addEventListener('mouseenter', () => showPedalCard(el, id, sub, typeInf));
+    x.addEventListener('mouseleave', hideKnobCard);
+  });
 
   /* 旋钮 */
   const knobs = document.createElement('div');
@@ -944,6 +979,31 @@ function buildSections() {
 }
 
 /* ---------- 刷新与轮询 ---------- */
+/* 并行分支 (div) 勾选框的悬停介绍 */
+(function () {
+  const bb = document.querySelector('.branchbox');
+  if (!bb) return;
+  bb.addEventListener('mouseenter', () => {
+    hideKnobCard();
+    const card = document.createElement('div');
+    card.className = 'kcard';
+    card.innerHTML = `<h4>AMP段并行分支 (div)</h4>` +
+      `<div class="ktyp">串联：全部单块一条线串到底，信号全程被音箱染色</div>` +
+      `<div class="cl"><strong>div</strong>：FV 之前的段落（含 AMP）单独走支路，与未过音箱的干声并行混合后再进后面的延迟/混响——相当于「分线盒里过载声+原声一起送回来」。</div>` +
+      `<div class="cl"><strong>听感</strong>：保留了原声的清音颗粒，厚度与透明感更好；轻过载/清音日系音色尤其合适。高增益下会显得不像传统金属链那样"密"。</div>` +
+      `<div class="tp">实验性：该 blob 变体已在引擎数据层验证，实际路由请用耳朵确认 · 勾选/取消会重写链序</div>`;
+    document.body.appendChild(card);
+    const r = bb.getBoundingClientRect();
+    const cw = 270, ch = card.offsetHeight || 150;
+    let x = Math.max(8, Math.min(r.left + r.width / 2 - cw / 2, innerWidth - cw - 8));
+    let y = r.bottom + 8;
+    if (y + ch > innerHeight - 8) y = Math.max(8, r.top - ch - 8);
+    card.style.left = x + 'px'; card.style.top = y + 'px';
+    KNOB_CARD = card;
+  });
+  bb.addEventListener('mouseleave', hideKnobCard);
+})();
+
 async function pollStatus() {
   try {
     const s = await api('/api/status');
