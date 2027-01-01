@@ -605,6 +605,85 @@ async def apply_preset(artist, song):
         await asyncio.sleep(0.04)
     return {'ok': True, 'applied': '%s · %s' % (artist, song)}
 
+# ---------------- 用户自定义预设 (user_presets.json: menus=自建菜单 / overrides=内建覆盖) ----------------
+USER_PRESETS = {'overrides': {}, 'menus': {}}
+
+def _up_path():
+    return os.path.join(ROOT, 'user_presets.json')
+
+def up_load():
+    global USER_PRESETS
+    try:
+        with open(_up_path(), encoding='utf-8') as f:
+            d = json.load(f)
+        USER_PRESETS = {'overrides': d.get('overrides') or {}, 'menus': d.get('menus') or {}}
+    except Exception:
+        USER_PRESETS = {'overrides': {}, 'menus': {}}
+
+def up_save():
+    try:
+        with open(_up_path(), 'w', encoding='utf-8') as f:
+            json.dump(USER_PRESETS, f, ensure_ascii=False, indent=1)
+    except Exception as e:
+        return str(e)
+    return None
+
+async def capture_preset():
+    """从设备临时区抓取当前全部单块参数+链序为预设 dict"""
+    st = await read_state()
+    if not st or st.get('error'):
+        return None, str((st or {}).get('error') or '设备未连接')
+    pr = {'ts': time.strftime('%Y-%m-%d %H:%M')}
+    if st.get('order'):
+        pr['order'] = st['order']
+        pr['branch'] = bool(st.get('branch'))
+    for sid, d in (st.get('sections') or {}).items():
+        sec = SECTIONS.get(sid)
+        if not sec: continue
+        cfg = {}
+        if d.get('sw') is not None and sec.get('sw') is not None: cfg['sw'] = d['sw']
+        if d.get('type') is not None and sec.get('type') is not None: cfg['type'] = d['type']
+        params = sec['params']
+        if sec.get('dynamic') and d.get('type') is not None:
+            params = fx_params(sid, d['type'])
+        valid = {pd['name'] for pd in params if not pd.get('ro')}  # 只读参数不入预设
+        pp = {k: v for k, v in (d.get('p') or {}).items() if v is not None and k in valid}
+        if pp: cfg['p'] = pp
+        if cfg: pr[sid] = cfg
+    return pr, None
+
+async def apply_user_preset(pr, artist, song):
+    """应用用户预设 (含链序与 AMP 面板)"""
+    try:
+        if pr.get('order'):
+            blob = encode_order(pr['order'], bool(pr.get('branch')))
+            await DEV_.wr(CHAIN_ADDR, list(blob))
+            await asyncio.sleep(0.25)
+        for sid, cfg in pr.items():
+            if sid in ('order', 'branch', 'ts') or sid not in SECTIONS: continue
+            sec = SECTIONS[sid]
+            base = sec_base(sec)
+            if 'sw' in cfg and sec.get('sw') is not None:
+                await DEV_.wr(base + sec['sw'], [cfg['sw']])
+            if 'type' in cfg and sec.get('type') is not None:
+                await DEV_.wr(base + sec['type'], [cfg['type']])
+            params = sec['params']
+            if sec.get('dynamic') and 'type' in cfg: params = fx_params(sid, cfg['type'])
+            for pn, pv in cfg.get('p', {}).items():
+                for pd in params:
+                    if pd['name'] != pn or pd.get('ro'): continue
+                    if pd.get('tag') == 'two7' or pd.get('big'):
+                        await DEV_.wr(base + pd['addr'], [(pv >> 7) & 0x7F, pv & 0x7F])
+                    else:
+                        await DEV_.wr(base + pd['addr'], [(pv - pd['min']) & 0x7F])
+                    break
+            await asyncio.sleep(0.04)
+        return {'ok': True, 'applied': '%s · %s' % (artist, song)}
+    except Exception as e:
+        return {'ok': False, 'err': str(e)[:120]}
+
+up_load()
+
 # ---------------- HTTP ----------------
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -646,6 +725,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({'connected': DEV_.connected, 'status': DEV_.status, 'mac': DEV_.mac, 'bleak': HAS_BLEAK})
             elif self.path == '/api/grammar':
                 self._json(kb_load())
+            elif self.path == '/api/user_presets':
+                self._json({'menus': {m: {s: '自定义 · ' + (p.get('ts') or '') for s, p in songs.items()}
+                                       for m, songs in USER_PRESETS['menus'].items()},
+                            'overrides': {m: {s: '自定义覆盖 · ' + (p.get('ts') or '') for s, p in songs.items()}
+                                          for m, songs in USER_PRESETS['overrides'].items()}})
             elif self.path == '/api/state':
                 if not DEV_.connected:
                     self._json({'error': '设备未连接'}, 200)
@@ -748,7 +832,27 @@ class Handler(BaseHTTPRequestHandler):
                         break
             if not artist or not song:
                 return {'ok': False, 'err': 'no preset'}
-            return await apply_preset(artist, song)
+            ov = ((USER_PRESETS.get('overrides') or {}).get(artist) or {}).get(song)
+            if ov: return await apply_user_preset(ov, artist, song)
+            if (PRESETS.get(artist) or {}).get(song): return await apply_preset(artist, song)
+            up = ((USER_PRESETS.get('menus') or {}).get(artist) or {}).get(song)
+            if up: return await apply_user_preset(up, artist, song)
+            return {'ok': False, 'err': 'no preset'}
+        if path == '/api/preset_save':
+            mode = body.get('mode') or 'new'
+            pr, err = await capture_preset()
+            if err: return {'ok': False, 'err': '读取当前音色失败: ' + err}
+            menu = (body.get('menu') or '').strip()
+            name = (body.get('name') or '').strip()
+            if not menu or not name:
+                return {'ok': False, 'err': '菜单与预设名必填'}
+            bucket = USER_PRESETS['overrides' if menu in PRESETS else 'menus'].setdefault(menu, {})
+            if mode == 'new' and name in bucket:
+                return {'ok': False, 'exists': True}
+            bucket[name] = pr
+            e = up_save()
+            if e: return {'ok': False, 'err': '写入文件失败: ' + e}
+            return {'ok': True, 'menu': menu, 'name': name}
         return {'ok': False, 'err': 'unknown'}
 
 async def read_state():

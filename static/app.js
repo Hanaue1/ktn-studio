@@ -115,7 +115,7 @@ function normPd(sec, name) {
 }
 
 /* ---------- 旋钮 ---------- */
-const K_CX = 24, K_CY = 22, K_R = 17.5;
+const K_CX = 29, K_CY = 25, K_R = 20.5;
 function kpt(r, deg) { const a = deg * Math.PI / 180; return [K_CX + r * Math.sin(a), K_CY - r * Math.cos(a)]; }
 function kArc(a0, a1) {
   if (a1 - a0 < 0.5) a1 = a0 + 0.5;
@@ -128,10 +128,10 @@ function makeKnob(sid, pd) {
   const min = pd.min, max = pd.max, unit = pd.big ? 'ms' : '';
   const [tx0, ty0] = kpt(K_R, -135);
   wrap.innerHTML = `
-    <svg width="48" height="44" viewBox="0 0 48 44">
-      <path class="kval" d="M ${tx0.toFixed(1)} ${ty0.toFixed(1)} A ${K_R} ${K_R} 0 0 1 ${tx0.toFixed(1)} ${ty0.toFixed(1)}" fill="none" stroke="#e8a33d" stroke-width="3.5" stroke-linecap="round"/>
-      <circle cx="${K_CX}" cy="${K_CY}" r="12" fill="#1b1e24" stroke="rgba(255,255,255,.22)"/>
-      <line class="kptr" x1="${K_CX}" y1="12.5" x2="${K_CX}" y2="18" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+    <svg width="58" height="48" viewBox="0 0 58 48">
+      <path class="kval" d="M ${tx0.toFixed(1)} ${ty0.toFixed(1)} A ${K_R} ${K_R} 0 0 1 ${tx0.toFixed(1)} ${ty0.toFixed(1)}" fill="none" stroke="#e8a33d" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="${K_CX}" cy="${K_CY}" r="13.5" fill="#1b1e24" stroke="rgba(255,255,255,.22)"/>
+      <line class="kptr" x1="${K_CX}" y1="14" x2="${K_CX}" y2="20.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
     </svg>
     <span class="klab">${pd.name}</span><span class="kv"></span>`;
   let val = getParam(sid, pd.name, min);
@@ -140,7 +140,7 @@ function makeKnob(sid, pd) {
     const t = Math.max(0.002, Math.min(1, (val - min) / (max - min || 1)));
     const deg = -135 + 270 * t;
     ka.setAttribute('d', kArc(-135, deg));
-    const [px0, py0] = kpt(4, deg), [px1, py1] = kpt(10, deg);
+    const [px0, py0] = kpt(4.5, deg), [px1, py1] = kpt(11, deg);
     kp.setAttribute('x1', px0.toFixed(1)); kp.setAttribute('y1', py0.toFixed(1));
     kp.setAttribute('x2', px1.toFixed(1)); kp.setAttribute('y2', py1.toFixed(1));
     kv.textContent = val + unit;
@@ -153,7 +153,7 @@ function makeKnob(sid, pd) {
     wrap.setPointerCapture(e.pointerId);
     const y0 = e.clientY, v0 = val;
     const move = ev => {
-      const dv = Math.round((y0 - ev.clientY) * (max - min) / 140);
+      const dv = Math.round((y0 - ev.clientY) * (max - min) / 170);
       val = Math.max(min, Math.min(max, v0 + dv));
       paint();
       clearTimeout(tmr);
@@ -239,7 +239,7 @@ function typeCardHTML(kind, v) {
   const nm = typeNames(kind)[v];
   if (!nm) return '';
   const info = typeInfo(kind, v);
-  const art = artSVG(nm, 214, 162);
+  const art = artSVG(nm, 238, 180);
   let pr = '';
   if (kind === 'fx') {
     const tn = FXP.types[String(v)];
@@ -306,6 +306,7 @@ function pedalEl(id) {
   if (P.sec && (P.sec === 'fx1' || P.sec === 'fx2')) {
     const t = secState(P.sec).type, tn = FXP.types[String(t)];
     if (tn && tn.token && KNOBPICK[tn.token]) {
+/* 每块统一: 旋钮最多 6 (两行×3), 配固定块高保证一致 */
       kdef = KNOBPICK[tn.token].filter(n => tn.params.some(p => p.n === n)).slice(0, 6);
     }
   } else if (P.sec && PEDAL_KNOBS[P.sec]) {
@@ -363,33 +364,39 @@ function pedalEl(id) {
 function renderBoard() {
   const board = $('#board');
   board.innerHTML = '';
-  const order = (state.order && state.order.length === 8) ? state.order : DEFAULT_ORDER8.slice();
+  const order8 = (state.order && state.order.length === 8) ? state.order : DEFAULT_ORDER8.slice();
+  const order = order8.filter(p => p !== 'fv');   /* FV 音量踏板无远程参数, 固定链位不再上板 */
   $('#branchChk').checked = !!state.branch;
 
   /* 序列节点: [dp0] p1 [dp1] p2 ... p8 [dp8]  → 多行排放, 转行处画 SVG 跳线 */
-  const wrapW = $('#boardWrap').clientWidth - 24;
-  const perRow = Math.max(2, Math.floor((wrapW - 46) / (158 + 30)));
+  /* 行宽预算: 减去内衬(4) + board 左衬(72)/右衬(8); 每行右侧还须留 54px (跳线出线或 OUT) */
+  const avail = $('#boardWrap').clientWidth - 84;
+  let perRow = Math.max(2, Math.floor((avail - 54) / (200 + 38)));
+  while (perRow > 2 && ((8 % perRow) || perRow) * (200 + 38) + 54 > avail) perRow--;  /* 末行含 OUT 也必须放得下, 否则降块数 */
   const rows = [];
   let row = document.createElement('div');
   row.className = 'brow';
-  let inRow = 0;
+  let inRow = 0, rowIdx = 0, hideHead = false;
   function newRow() {
     board.appendChild(row);
     rows.push(row);
     row = document.createElement('div');
     row.className = 'brow';
     inRow = 0;
+    rowIdx++;
+    hideHead = true;   /* 新行首进线交给跳线, dp 只留拖拽占位 */
   }
-  row.appendChild(jackEl('IN'));
-  let firstInRow = true;
+  const inj = jackEl('IN');
+  inj.classList.add('jack-in');   /* 出流悬挂行首外侧, 两行单块 x 起点因此完全对齐 */
+  row.appendChild(inj);
   order.forEach((pid, i) => {
     if (inRow >= perRow) newRow();
-    const dp = connEl('droppoint' + (firstInRow && inRow === 0 ? ' rowhead' : ''));
+    const dp = connEl('droppoint' + (hideHead ? ' rowhead' : ''));
+    hideHead = false;
     dp.dataset.ins = i;  /* 插入位置 = i (放在此块之前) */
     row.appendChild(dp);
     row.appendChild(pedalEl(pid));
     inRow++;
-    firstInRow = false;
   });
   const dpEnd = connEl('droppoint');
   dpEnd.dataset.ins = order.length;
@@ -412,7 +419,7 @@ function drawWormlines(rows) {
   const bb = board.getBoundingClientRect();
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'wormlayer');
-  svg.setAttribute('width', Math.max(board.scrollWidth, bb.width) + 28);
+  svg.setAttribute('width', bb.width);   /* 路径全部限制在面板可视区内, 杜绝右溢截断 */
   svg.setAttribute('height', board.scrollHeight);
   const NS = 'http://www.w3.org/2000/svg';
   for (let i = 0; i < rows.length - 1; i++) {
@@ -425,22 +432,23 @@ function drawWormlines(rows) {
     const tx = t.left - bb.left - 5, ty = t.top + t.height / 2 - bb.top;       /* 首块左侧中央 */
     const prevBottom = f.bottom - bb.top;             /* 上一行末块底 */
     const lane = (prevBottom + (t.top - bb.top)) / 2;  /* 行间空隙正中, 不穿任何块 */
-    const rightEdge = Math.max(bb.width, f.right - bb.left) + 20;  /* 面板右缘外 */
+    const STUB = 48;                            /* 出线/入线横向长度保持一致 */
+    const rightEdge = Math.min(fx + STUB, bb.width - 6);  /* 末块右侧外环绕, 不超出面板可视区 */
     const R = 14;                               /* 转角半径 */
     /* 路径: 末块右端 → 右外 → 下到 lane → 横穿到最左 → 下到 ty → 接入首块 */
-    const x1 = rightEdge - R, x2 = R + 2;
+    const x1 = rightEdge - R, x2 = Math.max(tx - STUB, 6);
     const d = `M ${fx} ${fy} L ${x1} ${fy} Q ${rightEdge} ${fy} ${rightEdge} ${fy + R} L ${rightEdge} ${lane - R} Q ${rightEdge} ${lane} ${rightEdge - R} ${lane} L ${x2 + R} ${lane} Q ${x2} ${lane} ${x2} ${lane + R} L ${x2} ${ty - R} Q ${x2} ${ty} ${x2 + R} ${ty} L ${tx} ${ty}`;
     const path = document.createElementNS(NS, 'path');
     path.setAttribute('d', d);
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', '#8d95a1');
-    path.setAttribute('stroke-width', '3.4');
+    path.setAttribute('stroke-width', '4.2');
     path.setAttribute('stroke-linejoin', 'round');
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('opacity', '0.92');
     svg.appendChild(path);
     /* 箭头 (终点朝右) */
-    const ah = 9;
+    const ah = 11;
     const ar = document.createElementNS(NS, 'polygon');
     ar.setAttribute('points', `${tx + 1},${ty} ${tx - ah},${ty - ah * 0.62} ${tx - ah},${ty + ah * 0.62}`);
     ar.setAttribute('fill', '#b8c0cc');
@@ -448,7 +456,7 @@ function drawWormlines(rows) {
     /* 出发点焊点 */
     const dot = document.createElementNS(NS, 'circle');
     dot.setAttribute('cx', fx); dot.setAttribute('cy', fy);
-    dot.setAttribute('r', '4.2');
+    dot.setAttribute('r', '5');
     dot.setAttribute('fill', '#8d95a1');
     svg.appendChild(dot);
   }
@@ -495,15 +503,31 @@ async function onDragUp() {
   document.body.style.cursor = '';
   clearHl();
   if (!moved || !target) return;
-  const order = (state.order && state.order.length === 8) ? state.order.slice() : DEFAULT_ORDER8.slice();
-  const ri = order.indexOf(id);
+  const full = (state.order && state.order.length === 8) ? state.order.slice() : DEFAULT_ORDER8.slice();
+  const vis = full.filter(x => x !== 'fv');   /* 板面可见 7 块 */
+  const ri = vis.indexOf(id);
   if (ri < 0) return;
+  /* 记住 FV 在全链中的相邻块, 拖拽后放回原链位 (FV 不上板) */
+  const fi = full.indexOf('fv');
+  let fvPrev = null, fvNext = null;
+  for (let k = fi - 1; k >= 0; k--) if (full[k] !== id) { fvPrev = full[k]; break; }
+  for (let k = fi + 1; k < full.length; k++) if (full[k] !== id) { fvNext = full[k]; break; }
   let ins = parseInt(target.dataset.ins);
   if (isNaN(ins)) return;
   if (ri < ins) ins--;
-  order.splice(ri, 1);
-  ins = Math.max(0, Math.min(order.length, ins));
-  order.splice(ins, 0, id);
+  vis.splice(ri, 1);
+  ins = Math.max(0, Math.min(vis.length, ins));
+  vis.splice(ins, 0, id);
+  const order = [];
+  let placed = false;
+  for (const x of vis) {
+    if (x === fvPrev) { order.push(x, 'fv'); placed = true; }
+    else order.push(x);
+  }
+  if (!placed) {
+    const ni = fvNext ? order.indexOf(fvNext) : order.length;
+    order.splice(ni < 0 ? order.length : ni, 0, 'fv');
+  }
   if (order.join() === (state.order || DEFAULT_ORDER8).join()) { renderBoard(); return; }
   await applyOrder(order, state.branch);
 }
@@ -534,53 +558,160 @@ $('#branchChk').onchange = async e => {
   if (!ok) e.target.checked = !nb;
 };
 
-/* ---------- 预设: 音乐人 → 歌曲 ---------- */
+/* ---------- 预设: 音色菜单(音乐人/我的) → 歌曲, 支持保存与更新 ---------- */
 let curArtist = null;
 let artistSelRef = null;
+let UP = { menus: {}, overrides: {} };   /* 用户自建菜单 + 内建覆盖 (/api/user_presets) */
+let activeP = null;                      /* 当前使用中的预设 {menu, song} */
+let saveMenuVal = null, saveFormOpen = false;
+
+function menuItems() {
+  const items = Object.keys(META.presets).map(a => ({ v: a, label: a, color: '#8a6d3a' }));
+  for (const m of Object.keys(UP.menus || {})) items.push({ v: m, label: m + ' (我的)', color: '#3a7a5a' });
+  return items;
+}
 function buildPresets() {
   const bar = $('#presets');
   bar.innerHTML = '';
-  /* 音乐人选择行 */
   const top = document.createElement('div');
   top.style.cssText = 'display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap';
   const lab = document.createElement('span');
   lab.style.cssText = 'font-size:12.5px;color:var(--dim)';
-  lab.textContent = '音乐人：';
+  lab.textContent = '音色菜单：';
   const host = document.createElement('div');
   host.style.cssText = 'width:230px';
   top.appendChild(lab);
   top.appendChild(host);
-  if (!curArtist) curArtist = Object.keys(META.presets)[0];
+  if (!curArtist || !menuItems().some(m => m.v === curArtist)) curArtist = Object.keys(META.presets)[0];
   artistSelRef = pselect(host, {
-    items: Object.keys(META.presets).map(a => ({ v: a, label: a, color: '#8a6d3a' })),
+    items: menuItems(),
     value: curArtist,
     onPick: v => { curArtist = v; buildSongCards(); },
   });
   bar.appendChild(top);
-  /* 歌曲卡片区 */
   const grid = document.createElement('div');
   grid.id = 'songGrid';
   grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px';
   bar.appendChild(grid);
   buildSongCards();
+  buildSaveRow();
 }
 function buildSongCards() {
   const grid = $('#songGrid');
   if (!grid) return;
   grid.innerHTML = '';
-  const songs = (META.presets[curArtist] || {});
+  let songs = {};
+  if (META.presets[curArtist]) songs = { ...songs, ...META.presets[curArtist] };
+  const ovs = (UP.overrides || {})[curArtist] || {};
+  songs = { ...songs, ...ovs };
+  const mine = (UP.menus || {})[curArtist] || {};
+  songs = { ...songs, ...mine };
   for (const [song, desc] of Object.entries(songs)) {
+    const isMine = song in mine, isOv = song in ovs;
     const d = document.createElement('div');
-    d.className = 'pbtn';
+    d.className = 'pbtn' + (activeP && activeP.menu === curArtist && activeP.song === song ? ' active' : '');
     d.innerHTML = `<b>${song}</b><span>${desc || ''}</span>`;
+    if (isMine) d.title = '我的自定义预设';
+    else if (isOv) d.title = '内建预设 · 已保存过自定义修改（应用时用你的版本）';
     d.onclick = async () => {
       toast('正在写入预设: ' + curArtist + ' · ' + song);
       const r = await api('/api/preset', { artist: curArtist, song });
-      if (r.ok) { toast('已写入: ' + song + ' ✓ 弹琴试听 (断电还原)'); refresh(); }
-      else toast('预设失败: ' + (r.err || ''), true);
+      if (r.ok) {
+        activeP = { menu: curArtist, song };
+        buildSongCards(); buildSaveRow();
+        toast('已写入: ' + song + ' ✓ 弹琴试听 (断电还原)');
+        refresh();
+      } else toast('预设失败: ' + (r.err || ''), true);
     };
     grid.appendChild(d);
   }
+}
+function buildSaveRow() {
+  let row = $('#saveRow');
+  if (row) row.remove();
+  const bar = $('#presets');
+  row = document.createElement('div');
+  row.id = 'saveRow';
+  row.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap';
+  if (activeP) {
+    const upd = document.createElement('button');
+    upd.className = 'primary';
+    upd.textContent = '⟳ 更新预设「' + activeP.song + '」';
+    upd.onclick = () => savePreset('update');
+    row.appendChild(upd);
+  }
+  const saveAs = document.createElement('button');
+  saveAs.textContent = saveFormOpen ? '× 收起' : '＋ 另存为预设…';
+  saveAs.onclick = () => { saveFormOpen = !saveFormOpen; buildSaveRow(); };
+  row.appendChild(saveAs);
+  bar.appendChild(row);
+
+  let form = $('#saveForm');
+  if (form) form.remove();
+  if (!saveFormOpen) return;
+  form = document.createElement('div');
+  form.id = 'saveForm';
+  form.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap';
+  const mk = t => { const s = document.createElement('span'); s.style.cssText = 'font-size:12.5px;color:var(--dim)'; s.textContent = t; return s; };
+  form.appendChild(mk('保存到菜单：'));
+  const mhost = document.createElement('div');
+  mhost.style.cssText = 'width:200px';
+  const items = menuItems();
+  items.push({ v: '__new__', label: '＋ 新建菜单…', color: '#4fb3a9' });
+  if (!saveMenuVal || (saveMenuVal !== '__new__' && !items.some(i => i.v === saveMenuVal))) saveMenuVal = (activeP && activeP.menu) || items[0].v;
+  pselect(mhost, { items, value: saveMenuVal, onPick: v => { saveMenuVal = v; buildSaveRow(); } });
+  form.appendChild(mhost);
+  if (saveMenuVal === '__new__') {
+    form.appendChild(mk('新菜单名：'));
+    const mi = document.createElement('input');
+    mi.type = 'text'; mi.id = 'saveMenuName'; mi.placeholder = '例如: 我的音色';
+    form.appendChild(mi);
+  }
+  form.appendChild(mk('预设名：'));
+  const si = document.createElement('input');
+  si.type = 'text'; si.id = 'saveName'; si.placeholder = '例如: 主音色 / 曲名';
+  if (activeP && saveMenuVal === activeP.menu) si.value = activeP.song;
+  form.appendChild(si);
+  const go = document.createElement('button');
+  go.className = 'primary';
+  go.textContent = '保存当前单块参数';
+  go.onclick = () => savePreset('new');
+  form.appendChild(go);
+  bar.appendChild(form);
+}
+async function savePreset(mode) {
+  let menu, name;
+  if (mode === 'update') {
+    if (!activeP) return;
+    menu = activeP.menu; name = activeP.song;
+  } else {
+    menu = saveMenuVal;
+    if (menu === '__new__') {
+      const mi = $('#saveMenuName');
+      menu = mi ? mi.value.trim() : '';
+    }
+    const si = $('#saveName');
+    name = si ? si.value.trim() : '';
+    if (!menu || !name) { toast('请填写菜单与预设名', true); return; }
+  }
+  toast('正在读取当前音色并保存…');
+  const r = await api('/api/preset_save', { mode, menu, name });
+  if (r.exists) {
+    if (!confirm('「' + menu + ' · ' + name + '」已存在，是否覆盖保存?')) return;
+    const r2 = await api('/api/preset_save', { mode: 'overwrite', menu, name });
+    if (!r2.ok) { toast('保存失败: ' + (r2.err || ''), true); return; }
+    return afterSave(r2);
+  }
+  if (!r.ok) { toast('保存失败: ' + (r.err || ''), true); return; }
+  afterSave(r);
+}
+async function afterSave(r) {
+  UP = await api('/api/user_presets');
+  activeP = { menu: r.menu, song: r.name };
+  saveFormOpen = false; saveMenuVal = r.menu;
+  if (curArtist !== r.menu) { curArtist = r.menu; buildPresets(); }
+  else { buildSongCards(); buildSaveRow(); }
+  toast('预设已保存: ' + r.menu + ' · ' + r.name + ' ✓');
 }
 
 /* ---------- 高级面板 ---------- */
@@ -739,6 +870,7 @@ async function refresh() {
   META = await api('/api/meta');
   DB = await api('/api/db');
   FXP = await api('/api/fxparams');
+  UP = await api('/api/user_presets');
   renderBoard();
   buildPresets();
   buildChains();
