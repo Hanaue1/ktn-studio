@@ -23,6 +23,7 @@
     <div id="boardWrap"><div id="board"></div></div>
     <aside id="sideRack"></aside>
     <section id="practice">
+      <div class="fixed-tag">练 琴 台</div>
       <div class="ptool">
         <h3>调音器 <span class="dim">KATANA 实时音高</span></h3>
         <div class="tuner-disp" id="tunerDisp">
@@ -30,16 +31,15 @@
           <div class="t-scale"><i id="tunerNeedle"></i></div>
           <div class="t-cents" id="tunerCents">弹响任意弦</div>
         </div>
+        <div id="tunerTransSel"></div>
         <div class="t-opt">
-          <label>移调
-            <select id="tunerTrans"><option value="0">标准 E</option><option value="-3">Eb (降半音)</option><option value="-2">D</option><option value="-5">Bb</option><option value="3">G</option><option value="5">F</option><option value="-9">C</option></select>
-          </label>
-          <label>A=<input type="number" id="tunerRef" value="440" min="430" max="450" step="1">Hz</label>
+          <label class="slidl">A=<output id="tunerRefVal">440</output>Hz
+            <input type="range" id="tunerRef" min="430" max="450" step="1" value="440"></label>
         </div>
-        <button id="btnTuner" class="primary">开启调音器</button>
-        <div class="dim small">移调/A=参考仅在软件显示层生效，音箱按标准音高检测</div>
+        <button id="btnTuner" class="primary btn-center">开启调音器</button>
+        <div class="dim small">移调/A=参考仅软件显示层换算，音箱按标准音高检测</div>
       </div>
-      <div class="ptool">
+      <div class="ptool center">
         <h3>节拍器</h3>
         <div class="m-bpm">
           <span class="m-lab">BPM</span><b id="metroNum">90</b>
@@ -50,21 +50,24 @@
           <input type="range" id="metroBpm" min="30" max="280" value="90">
           <button class="m-btn" id="bpmUp">+</button>
         </div>
-        <div class="m-row"><span class="m-lab">节拍</span><span id="metroDots"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-        <div class="m-row">
+        <div class="m-row c"><span class="m-lab">节拍</span><span id="metroDots"><i></i><i></i><i></i><i></i></span></div>
+        <div class="m-row c">
           <button class="m-btn" id="beatDown">−</button><b id="beatNum">4</b>
           <button class="m-btn" id="beatUp">+</button>
-          <label class="chk"><input type="checkbox" id="metroAccent" checked> 重音第一拍</label>
-          <label class="chk"><input type="checkbox" id="metroTimer"> 定时
-            <input type="text" id="metroMin" value="1:00" disabled></label>
         </div>
-        <div class="m-sub">
+        <div class="m-row c"><label class="chk"><input type="checkbox" id="metroAccent" checked> 重音第一拍</label></div>
+        <div class="m-row c">
+          <label class="chk"><input type="checkbox" id="metroTimer"> 定时</label>
+          <input type="range" id="metroMinSlider" min="1" max="30" step="1" value="5" style="width:110px" disabled>
+          <output id="metroMinVal">5 分钟</output>
+        </div>
+        <div class="m-sub c">
           <span class="m-lab">细分</span>
           <span class="m-opts" id="metroSub">
             <button data-v="1" class="on">♩</button><button data-v="2">♪</button><button data-v="3">♪³</button><button data-v="4">♬</button><button data-v="6">♩.</button>
-          </button>
+          </span>
         </div>
-        <div class="m-row" style="margin-top:10px">
+        <div class="m-row c" style="margin-top:10px">
           <button id="btnMetro" class="primary">▶ 开始</button>
           <button id="btnTap">点击测速</button>
         </div>

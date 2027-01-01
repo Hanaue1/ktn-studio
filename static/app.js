@@ -483,7 +483,7 @@ function bigboxCols(n) { return n <= 8 ? 4 : n <= 24 ? 6 : 8; }
 function pedalUnitW(id) {
   const n = knobListFor(id).length;
   if (n <= 6) return 238;                      /* 标准块 200 + 连接 38 */
-  const w = { 4: 285, 6: 408, 8: 531 }[bigboxCols(n)];   /* 大方块块宽 + 连接 38 */
+  const w = { 4: 285, 6: 408, 8: 531 }[bigboxCols(n)] || 285;
   return w + 38;
 }
 
@@ -518,24 +518,28 @@ function pedalEl(id, opts) {
     x.addEventListener('mouseleave', hideKnobCard);
   });
 
-  /* 旋钮与滑杆分区: 滑杆集中到底部横排 (不与旋钮交错, 保证旋钮列对齐) */
+  /* 旋钮与滑杆分区: 滑杆带置于块顶 (副标下、旋钮上, 左对齐), 旋钮网格整齐; 高度统一只加宽 */
   const kdef = knobListFor(id);
   const isStepName = n => { const pd = P.sec && normPd(P.sec, n); return pd && !pd.ro && !pd.big && (pd.max - pd.min) >= 1 && (pd.max - pd.min) <= 8; };
   const knobNames = kdef.filter(n => !isStepName(n));
   const stepNames = kdef.filter(isStepName);
   const total = kdef.length;
-  if (total > 6) { const c = bigboxCols(total); el.classList.add('bigbox', 'b' + c); }   /* 参数多优先加宽 */
-  const knobs = document.createElement('div');
-  knobs.className = 'knobs' + (knobNames.length === 2 && !stepNames.length ? ' knobs2' : '');
-  knobNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });
-  if (knobs.children.length) el.appendChild(knobs);
+  /* 列数在 4/6/8 间自适应: 保证 360px 高度内装下全部控件; >20 控件启用密排 (小旋钮) */
+  let cols = 4;
+  while (cols < 8 && Math.ceil(total / cols) > 3) cols += 2;
+  if (cols >= 8 && Math.ceil(total / cols) > 3) el.classList.add('dense');   /* 密排: mini 旋钮 */
+  if (total > 6) el.classList.add('bigbox', 'b' + cols);
   if (stepNames.length) {
     el.classList.add('hasfaders');
     const fs = document.createElement('div');
     fs.className = 'faders';
     stepNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) fs.appendChild(makeKnob(P.sec, pd)); });
-    el.appendChild(fs);
+    el.appendChild(fs);   /* 块顶: 名称/副标之后 */
   }
+  const knobs = document.createElement('div');
+  knobs.className = 'knobs' + (knobNames.length === 2 && !stepNames.length ? ' knobs2' : '');
+  knobNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });
+  if (knobs.children.length) el.appendChild(knobs);
 
   /* 脚踏开关 / 常开 (由 META.has_sw 驱动, 与设备连接状态解耦) */
   if (P.sec && META.sections[P.sec] && META.sections[P.sec].has_sw) {
@@ -1183,23 +1187,35 @@ async function pollTuner() {
     }
     /* note: 音名编号(0=无法判定); pitch: 0~10000, 5000=准; just: 准音 (BTS tuner_controller 协议)
        移调: 显示层偏移半音数 (Eb=-3 等); A=参考: 440 之外的显示补偿 */
-    const trans = parseInt($('#tunerTrans').value) || 0;
+    const trans = tunerTransVal || 0;
     const ref = parseInt($('#tunerRef').value) || 440;
     let note = t.note;
     let cents = (t.pitch - 5000) / 100 + Math.round(1200 * Math.log2(ref / 440));
     let just = t.just;
     if (trans !== 0) {
-      note = ((note - 1 + trans) % 12 + 12) % 12 + 1;   /* 编号系: note%12 为音名, 1 起 */
-      /* 移调下 "准" 判定仍以设备为准 (设备检测的是实际音高), 显示音名偏移 */
-      just = t.just;
+      note = ((note - 1 + trans) % 12 + 12) % 12 + 1;
     }
     $('#tunerNote').textContent = NOTE_NAMES[(note - 1 + 12) % 12];
-    $('#tunerOct').textContent = trans ? ` (移调 ${$('#tunerTrans').selectedOptions[0].text.split(' ')[0]})` : ' octave ' + (Math.floor((note - 1) / 12) - 1);
+    $('#tunerOct').textContent = trans ? ` (移调 ${trans > 0 ? '+' + trans : trans} 半音)` : ' octave ' + (Math.floor((note - 1) / 12) - 1);
     $('#tunerCents').textContent = just ? '● IN TUNE' : ((cents > 0 ? '+' : '') + Math.round(cents) + ' cents ' + (cents > 0 ? '(偏高)' : '(偏低)'));
     const cl = Math.max(-50, Math.min(50, cents));
     $('#tunerNeedle').style.left = (50 + cl * 0.9) + '%';
     $('#tunerNeedle').classList.toggle('ok', !!just);
   } catch (e) { /* 断连时静默 */ }
+}
+
+/* 调音器移调下拉: 复用单块胶囊风格 (pselect) */
+let tunerTransVal = 0;
+function initTunerUI() {
+  const host = document.querySelector('#tunerTransSel');
+  const opts = [
+    { v: 0, label: '标准 E', color: '#5a6068' }, { v: -3, label: 'Eb (降半音)', color: '#8a6d3a' },
+    { v: -2, label: 'D', color: '#8a6d3a' }, { v: -5, label: 'Bb', color: '#8a6d3a' },
+    { v: 3, label: 'G', color: '#8a6d3a' }, { v: -4, label: 'F', color: '#8a6d3a' }, { v: -9, label: 'C', color: '#8a6d3a' },
+  ];
+  pselect(host, { items: opts, value: 0, onPick: v => { tunerTransVal = v; } });
+  const ref = $('#tunerRef');
+  ref.oninput = () => { $('#tunerRefVal').textContent = ref.value; };
 }
 
 /* 节拍器 (参照常用网页节拍器): BPM 滑杆/±/测速, 拍号±, 重音, 定时, 细分, 圆点拍位 */
@@ -1234,7 +1250,11 @@ function initMetro() {
       if (metro) restartMetro();
     };
   });
-  $id('#metroTimer').onchange = e => { $id('#metroMin').disabled = !e.target.checked; };
+  $id('#metroTimer').onchange = e => { $id('#metroMinSlider').disabled = !e.target.checked; };
+  $id('#metroMinSlider').oninput = e => {
+    const v = parseInt(e.target.value) || 5;
+    $id('#metroMinVal').textContent = v + ' 分钟';
+  };
   /* 点击测速 */
   let taps = [];
   $id('#btnTap').onclick = () => {
@@ -1281,11 +1301,10 @@ function initMetro() {
     };
     tick();
     m.timer = setInterval(tick, m.interval);
-    /* 定时停止 */
+    /* 定时停止 (滑杆分钟数) */
     if ($('#metroTimer').checked) {
-      const mmss = ($('#metroMin').value || '1:00').split(':');
-      const secs = (parseInt(mmss[0]) || 1) * 60 + (parseInt(mmss[1]) || 0);
-      m.endTimer = setTimeout(() => stopMetro(), secs * 1000);
+      const mins = parseInt($('#metroMinSlider').value) || 5;
+      m.endTimer = setTimeout(() => stopMetro(), mins * 60000);
     }
     metro = m;
     $id('#btnMetro').textContent = '■ 停止';
@@ -1305,6 +1324,7 @@ function initMetro() {
   buildPresets();
   initShareUI();
   initMetro();
+  initTunerUI();
   $('#btnTuner').onclick = () => setTuner(!tunerOn);
   buildChains();
   buildSections();
