@@ -620,6 +620,7 @@ function renderBoard() {
   row.appendChild(inj);
   /* 链头 TUNER 调音单块: 固定第一链位 IN → TUNER → 音色链, 不参与拖拽; 占宽计入行预算 */
   wUsed = 238;   /* TUNER(200) + 进线连线(38); 出线由首个 droppoint 自带 */
+  inRow = 1;     /* TUNER 本身占一格: 不设 1 的话下一块会命中"每行至少一块"的例外而硬挤进本行 (窄窗溢出) */
   row.appendChild(connEl());
   row.appendChild(getTunerPedal());
   order.forEach((pid, i) => {
