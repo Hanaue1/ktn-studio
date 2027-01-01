@@ -44,6 +44,8 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 #board { display: flex; flex-direction: column; gap: 52px; padding: 18px 8px 12px 72px; position: relative; }  /* 52px 行距 = 走线通道两侧各余 20px+; 左衬 72px 供 IN 悬挂, 两行首块对齐 */
 .brow { display: flex; align-items: center; min-height: 240px; position: relative; }
 .brow + .brow { margin-top: 4px; }
+.pedal.bigbox { width: 278px; height: auto; min-height: 360px; }  /* 大方块: 7+ 参数全显, 高度自适应 (编程大机架风) */
+.pedal.bigbox .knobs { grid-template-columns: repeat(4, 58px); justify-content: center; }
 
 .conn { flex: 0 0 38px; min-width: 38px; align-self: stretch; display: flex; align-items: center; justify-content: center; }  /* 38 = 连线26+箭头15-3, 与 flex 基数一致避免被内容宽度撑大 */
 .conn::before { content: ''; width: 26px; height: 4px; background: var(--cable); border-radius: 2px; }
@@ -69,7 +71,7 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 /* DLY2/EQ 独立右侧立架: 与 boardWrap 并排, 不挤占主链可用宽度 */
 #boardArea { display: flex; gap: 18px; align-items: stretch; }
 #boardArea > #boardWrap { flex: 1 1 auto; min-width: 0; }
-#sideRack { flex: 0 0 292px; display: flex; flex-direction: column; gap: 20px; padding: 18px 0 12px; border-left: 1px dashed var(--line); }
+#sideRack { flex: 0 0 300px; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 18px 14px 12px; border-left: 1px dashed var(--line); }  /* 块居中与提示牌同轴, 不贴分割线 */
 .fixed-tag { font-size: 11px; color: var(--dim); letter-spacing: 1px; border: 1px dashed rgba(255,255,255,.2); border-radius: 14px; padding: 4px 0; text-align: center; width: 200px; align-self: center; }
 .pedal.off { filter: grayscale(.7) brightness(.68); }
 .pedal .pname {

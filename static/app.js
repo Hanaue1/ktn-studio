@@ -50,9 +50,9 @@ const KNOBPICK = {
   PH90E: ['SPEED'], FL117E: ['SPEED', 'MANUAL', 'WIDTH', 'REGEN.'],
 };
 const PEDAL_KNOBS = {
-  booster: ['DRIVE', 'TONE', 'EFFECT LEVEL', 'BOTTOM'],
-  delay: ['TIME', 'FEEDBACK', 'EFFECT LEVEL'],
-  reverb: ['TIME', 'EFFECT LEVEL', 'DENSITY'],
+  booster: ['DRIVE', 'BOTTOM', 'TONE', 'SOLO', 'SOLO LEVEL', 'EFFECT LEVEL', 'DIRECT MIX'],  /* = 面板全 7 参数 */
+  delay: ['TIME', 'FEEDBACK', 'HIGH CUT', 'EFFECT LEVEL', 'DIRECT MIX'],
+  reverb: ['TIME', 'DENSITY', 'EFFECT LEVEL', 'DIRECT MIX'],
   amp: ['GAIN', 'VOLUME', 'BASS', 'MIDDLE', 'TREBLE', 'PRESENCE'],
   ns: ['THRESHOLD', 'RELEASE'],
   delay2: ['TIME', 'FEEDBACK', 'EFFECT LEVEL', 'DIRECT MIX'],
@@ -411,18 +411,13 @@ function jackEl(label) {
   d.innerHTML = `<div class="ring"></div>${label}`;
   return d;
 }
-/* 单块旋钮列表: ≤6 全上(标准块) / 7~12 全上(大方块) / >12 精选 6(标准块) */
+/* 单块旋钮列表: 与高级面板参数完全一致 — ≤6 标准块, ≥7 大方块 (4 列全显) */
 function knobListFor(id) {
   const P = PEDALS[id];
   if (!P.sec) return [];
   if (P.sec === 'fx1' || P.sec === 'fx2') {
     const t = secState(P.sec).type, tn = FXP && FXP.types[String(t)];
-    if (tn && tn.token && tn.params.length) {
-      const all = tn.params.map(p => p.n);
-      if (all.length > 12) return (KNOBPICK[tn.token] || all).filter(n => all.includes(n)).slice(0, 6);
-      return all;
-    }
-    return [];
+    return (tn && tn.params) ? tn.params.map(p => p.n) : [];
   }
   return PEDAL_KNOBS[P.sec] || [];
 }
@@ -522,7 +517,7 @@ function renderBoard() {
   $('#branchChk').checked = !!state.branch;
 
   /* 序列节点: [dp0] p1 [dp1] p2 ... p7 [dp7]  → 多行排放, 转行处画 SVG 跳线 */
-  /* 按实际宽度累计换行: 标准块 238 (200+连接38), 大方块 308 (270+38); DLY2/EQ 立架在板外, 不占此宽度 */
+  /* 按实际宽度累计换行: 标准块 238 (200+连接38), 大方块 316 (278+38); DLY2/EQ 立架在板外 */
   const avail = $('#boardWrap').clientWidth - 84;
   const rows = [];
   let row = document.createElement('div');
@@ -540,7 +535,7 @@ function renderBoard() {
   inj.classList.add('jack-in');   /* 出流悬挂行首外侧, 两行单块 x 起点因此完全对齐 */
   row.appendChild(inj);
   order.forEach((pid, i) => {
-    const unit = knobListFor(pid).length > 6 ? 308 : 238;
+    const unit = knobListFor(pid).length > 6 ? 316 : 238;
     if (inRow > 0 && wUsed + unit > avail) newRow();   /* 放不下即转行 (每行至少 1 块) */
     const dp = connEl('droppoint' + (hideHead ? ' rowhead' : ''));
     hideHead = false;
