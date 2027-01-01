@@ -129,7 +129,6 @@ function makeKnob(sid, pd) {
   const [tx0, ty0] = kpt(K_R, -135);
   wrap.innerHTML = `
     <svg width="48" height="44" viewBox="0 0 48 44">
-      <path d="M ${tx0.toFixed(1)} ${ty0.toFixed(1)} A ${K_R} ${K_R} 0 1 1 28.4 22" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="3.5" stroke-linecap="round"/>
       <path class="kval" d="M ${tx0.toFixed(1)} ${ty0.toFixed(1)} A ${K_R} ${K_R} 0 0 1 ${tx0.toFixed(1)} ${ty0.toFixed(1)}" fill="none" stroke="#e8a33d" stroke-width="3.5" stroke-linecap="round"/>
       <circle cx="${K_CX}" cy="${K_CY}" r="12" fill="#1b1e24" stroke="rgba(255,255,255,.22)"/>
       <line class="kptr" x1="${K_CX}" y1="12.5" x2="${K_CX}" y2="18" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
@@ -367,18 +366,18 @@ function renderBoard() {
   const order = (state.order && state.order.length === 8) ? state.order : DEFAULT_ORDER8.slice();
   $('#branchChk').checked = !!state.branch;
 
-  /* 序列节点: [dp0] p1 [dp1] p2 ... p8 [dp8]  → 多行排放 */
+  /* 序列节点: [dp0] p1 [dp1] p2 ... p8 [dp8]  → 多行排放, 转行处画 SVG 跳线 */
   const wrapW = $('#boardWrap').clientWidth - 24;
   const perRow = Math.max(2, Math.floor((wrapW - 46) / (158 + 30)));
+  const rows = [];
   let row = document.createElement('div');
   row.className = 'brow';
   let inRow = 0;
   function newRow() {
-    row.appendChild(connEl('turn'));
     board.appendChild(row);
+    rows.push(row);
     row = document.createElement('div');
     row.className = 'brow';
-    row.appendChild(connEl('stub'));
     inRow = 0;
   }
   row.appendChild(jackEl('IN'));
@@ -395,9 +394,63 @@ function renderBoard() {
   row.appendChild(dpEnd);
   row.appendChild(jackEl('OUT'));
   board.appendChild(row);
+  rows.push(row);
+  drawWormlines(rows);
 
   const n = (state.verified_orders || []).length;
   $('#kbInfo').textContent = n ? `语法库: 已实机验证 ${n} 种排列 ✓` : '';
+}
+
+/* ---------- 转行跳线 (patch-cable 外环绕行: 右出 → 底部横穿 → 左入) ---------- */
+function drawWormlines(rows) {
+  const board = $('#board');
+  const old = board.querySelector('svg.wormlayer');
+  if (old) old.remove();
+  if (!rows || rows.length < 2) return;
+  const bb = board.getBoundingClientRect();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'wormlayer');
+  svg.setAttribute('width', Math.max(board.scrollWidth, bb.width));
+  svg.setAttribute('height', board.scrollHeight);
+  const NS = 'http://www.w3.org/2000/svg';
+  for (let i = 0; i < rows.length - 1; i++) {
+    const fromPed = rows[i].querySelectorAll('.pedal');
+    const toFirst = rows[i + 1].querySelectorAll('.pedal, .jack');
+    if (!fromPed.length || !toFirst.length) continue;
+    const f = fromPed[fromPed.length - 1].getBoundingClientRect();
+    const t = toFirst[0].getBoundingClientRect();
+    const fx = f.right - bb.left + 2, fy = f.top + f.height / 2 - bb.top;      /* 末块右端中央 */
+    const tx = t.left - bb.left - 5, ty = t.top + t.height / 2 - bb.top;       /* 首块左侧中央 */
+    const prevBottom = f.bottom - bb.top;             /* 上一行末块底 */
+    const lane = (prevBottom + (t.top - bb.top)) / 2;  /* 行间空隙正中, 不穿任何块 */
+    const rightEdge = Math.max(board.scrollWidth, f.right - bb.left) + 14;  /* 面板右缘外 */
+    const R = 14;                               /* 转角半径 */
+    /* 路径: 末块右端 → 右外 → 下到 lane → 横穿到最左 → 下到 ty → 接入首块 */
+    const x1 = rightEdge - R, x2 = R + 2;
+    const d = `M ${fx} ${fy} L ${x1} ${fy} Q ${rightEdge} ${fy} ${rightEdge} ${fy + R} L ${rightEdge} ${lane - R} Q ${rightEdge} ${lane} ${rightEdge - R} ${lane} L ${x2 + R} ${lane} Q ${x2} ${lane} ${x2} ${lane + R} L ${x2} ${ty - R} Q ${x2} ${ty} ${x2 + R} ${ty} L ${tx} ${ty}`;
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', '#8d95a1');
+    path.setAttribute('stroke-width', '3.4');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('opacity', '0.92');
+    svg.appendChild(path);
+    /* 箭头 (终点朝右) */
+    const ah = 9;
+    const ar = document.createElementNS(NS, 'polygon');
+    ar.setAttribute('points', `${tx + 1},${ty} ${tx - ah},${ty - ah * 0.62} ${tx - ah},${ty + ah * 0.62}`);
+    ar.setAttribute('fill', '#b8c0cc');
+    svg.appendChild(ar);
+    /* 出发点焊点 */
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('cx', fx); dot.setAttribute('cy', fy);
+    dot.setAttribute('r', '4.2');
+    dot.setAttribute('fill', '#8d95a1');
+    svg.appendChild(dot);
+  }
+  board.appendChild(svg);
 }
 
 /* ---------- 拖拽排序 (8 块) ---------- */
