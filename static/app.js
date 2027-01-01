@@ -30,6 +30,7 @@ const PEDALS = {
   ns:      { sec: 'ns',      name: 'NS',      color: '#5a8a5a', desc: '降噪' },
   fv:      { sec: null,      name: 'FV',      color: '#8a8a5a', desc: '音量踏板' },
   rev:     { sec: 'reverb',  name: 'REV',     color: '#4f7a9a', desc: '混响' },
+  tuner:   { sec: null,      name: 'TUNER',   color: '#233020', desc: '复刻 POLYTUNE' },
 };
 const KNOBPICK = {
   TWAH: ['SENS', 'FREQ', 'PEAK', 'EFFECT LEVEL'], AWAH: ['RATE', 'DEPTH', 'PEAK', 'EFFECT LEVEL'],
@@ -221,6 +222,7 @@ const BLOCK_TIPS = {
   rev: '混响：空间感的最后润色，通常放链尾。TIME 定空间大小，DENSITY 定密度（小板→大厅），EFFECT LEVEL 定湿度。日系轻音色建议低湿度短板混响。',
   delay2: '第二延迟：引擎内的独立备联延迟单元（固定链位、不参与拖拽排序）。常用来与主延迟组成双延迟声场：主延迟短反馈、它长间隔，后摇音海的另一半。',
   eq: '均衡：全局音色手术台（固定链位、不参与拖拽排序）。四段增益 + 总电平，用于弥补耳机/场地频响；小幅调整（±5）比大起大落更musical。',
+  tuner: '链头调音单块（复刻 TC POLYTUNE）：踩圆形开关开启，弹响任意弦，LED 流光居中变绿即为音准。音箱实时回传音高（BTS 调音协议逆向）；显示层支持移调与 A= 参考换算，音箱仍按标准音检测。真实效果器板上调音器习惯放链首，取干净原始信号调音。',
 };
 
 let KNOB_CARD = null;
@@ -541,7 +543,7 @@ function pedalEl(id, opts) {
   if (rows > 4) el.classList.add('r5');
   if (total > 6) el.classList.add('bigbox', 'b' + cols);
   const knobs = document.createElement('div');
-  knobs.className = 'knobs';
+  knobs.className = 'knobs' + (total === 2 ? ' knobs2' : '');   /* 双控件单块 (如 NS): 左右对称拉开 */
   stepNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });   /* 滑杆最左 */
   knobNames.forEach(n => { const pd = P.sec && normPd(P.sec, n); if (pd) knobs.appendChild(makeKnob(P.sec, pd)); });
   if (knobs.children.length) el.appendChild(knobs);
@@ -616,6 +618,10 @@ function renderBoard() {
   const inj = jackEl('IN');
   inj.classList.add('jack-in');   /* 出流悬挂行首外侧, 两行单块 x 起点因此完全对齐 */
   row.appendChild(inj);
+  /* 链头 TUNER 调音单块 (复刻 POLYTUNE): 固定第一链位 IN → TUNER → 音色链, 不参与拖拽; 占宽计入行预算 */
+  wUsed = 238;   /* TUNER(200) + 进线连线(38); 出线由首个 droppoint 自带 */
+  row.appendChild(connEl());
+  row.appendChild(getTunerPedal());
   order.forEach((pid, i) => {
     const unit = pedalUnitW(pid);
     if (inRow > 0 && wUsed + unit > avail) newRow();   /* 放不下即转行 (每行至少 1 块) */
@@ -1160,22 +1166,68 @@ function initShareUI() {
   };
 }
 
-/* ---------- 练琴台: 调音器 (KATANA-AIR 实时音高) + 节拍器 ---------- */
+/* ---------- 链头 TUNER 调音单块 (复刻 POLYTUNE: LED 流光, 固定链头, 不参与拖拽) + 节拍器 ---------- */
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-let tunerOn = false, tunerTimer = null;
+let TUNER_EL = null;
+function getTunerPedal() {
+  if (TUNER_EL) return TUNER_EL;   /* 单例: renderBoard 重建板面只量挂节点, 下拉/监听/轮询不丢 */
+  const el = document.createElement('div');
+  el.className = 'pedal static tunerpedal';
+  el.dataset.pid = 'tuner';
+  el.style.setProperty('--pc', '#233020');
+  el.innerHTML = `<span class="kbadge">◆</span><span class="led" id="tunerLed" style="display:none"></span>
+    <span class="pname">TUNER</span><span class="psub">复刻 POLYTUNE · 流光调音</span>
+    <div class="tdisp off" id="tunerDisp">
+      <div class="t-note2"><b id="tunerNote">--</b><span id="tunerOct"></span></div>
+      <div class="t-stream" id="tunerStream"></div>
+      <div class="td-cents" id="tunerCents">踩圆形开关开启</div>
+    </div>
+    <div class="tctrls">
+      <div id="tunerTransSel" style="width:152px"></div>
+      <label class="tref">A=<input type="range" id="tunerRef" min="430" max="450" step="1" value="440"><output id="tunerRefVal">440</output></label>
+    </div>`;
+  for (let i = 0; i < 15; i++) el.querySelector('#tunerStream').appendChild(document.createElement('i'));
+  const sw = document.createElement('div');
+  sw.className = 'footsw';
+  sw.id = 'tunerSw';
+  sw.title = '调音开关 (单击启停)';
+  sw.onclick = e => { e.stopPropagation(); setTuner(!tunerOn); };
+  el.appendChild(sw);
+  el.querySelectorAll('.kbadge, .pname, .psub').forEach(x => {
+    x.addEventListener('mouseenter', () => showPedalCard(el, 'tuner', '复刻 POLYTUNE', null));
+    x.addEventListener('mouseleave', hideKnobCard);
+  });
+  TUNER_EL = el;
+  return el;
+}
+/* POLYTUNE 式 LED 流光: 全绿 = IN TUNE; 偏离时从中点向偏离方向点亮 (±10 cents 内绿、以外琥珀) */
+function paintStream(cents, just, clear) {
+  const segs = [...document.querySelectorAll('#tunerStream i')];
+  if (clear) { segs.forEach(s => { s.className = ''; }); return; }
+  if (just || Math.abs(cents) < 5) { segs.forEach(s => { s.className = 'g on'; }); return; }
+  const dev = Math.max(-50, Math.min(50, cents));
+  const c = 7, count = Math.min(7, Math.ceil(Math.abs(dev) / 50 * 7)), dir = dev > 0 ? 1 : -1;
+  const near = Math.abs(dev) < 10;
+  segs.forEach((s, i) => {
+    const d = i - c;
+    s.className = (d === 0 || (Math.sign(d) === dir && Math.abs(d) <= count)) ? (near ? 'g on' : 'on') : '';
+  });
+}
+let tunerOn = false, tunerTimer = null, tunerTransVal = 0;
 async function setTuner(on) {
   const r = await api('/api/tuner', { on: on ? 1 : 0 });
   if (!r.ok) { toast('调音器: ' + (r.err || '失败'), true); return false; }
   tunerOn = on;
-  $('#btnTuner').textContent = on ? '关闭调音器' : '开启调音器';
-  $('#tunerDisp').classList.toggle('on', on);
+  const sw = $('#tunerSw'); if (sw) sw.classList.toggle('on', on);
+  const led = $('#tunerLed'); if (led) { led.style.display = ''; led.classList.toggle('lit', on); }
+  $('#tunerDisp').classList.toggle('off', !on);
   if (on) {
     tunerTimer = setInterval(pollTuner, 150);
   } else {
     clearInterval(tunerTimer); tunerTimer = null;
     $('#tunerNote').textContent = '--'; $('#tunerOct').textContent = '';
-    $('#tunerCents').textContent = '弹响任意弦';
-    $('#tunerNeedle').style.left = '50%'; $('#tunerNeedle').classList.remove('ok');
+    $('#tunerCents').textContent = '踩圆形开关开启';
+    paintStream(0, false, true);
   }
   return true;
 }
@@ -1184,33 +1236,26 @@ async function pollTuner() {
     const t = await api('/api/tuner_state');
     const fresh = t && t.ts && (Date.now() / 1000 - t.ts) < 1.2;
     if (!tunerOn) return;
-    if (!fresh || !t.note) {
+    if (!fresh || !t.note) { 
       $('#tunerNote').textContent = '--'; $('#tunerOct').textContent = '';
       $('#tunerCents').textContent = fresh ? '弹响任意弦' : '等待数据…';
-      $('#tunerNeedle').classList.remove('ok');
+      paintStream(0, false, true);
       return;
     }
     /* note: 音名编号(0=无法判定); pitch: 0~10000, 5000=准; just: 准音 (BTS tuner_controller 协议)
        移调: 显示层偏移半音数 (Eb=-3 等); A=参考: 440 之外的显示补偿 */
     const trans = tunerTransVal || 0;
     const ref = parseInt($('#tunerRef').value) || 440;
-    let note = t.note;
-    let cents = (t.pitch - 5000) / 100 + Math.round(1200 * Math.log2(ref / 440));
-    let just = t.just;
-    if (trans !== 0) {
-      note = ((note - 1 + trans) % 12 + 12) % 12 + 1;
-    }
+    const cents = (t.pitch - 5000) / 100 + Math.round(1200 * Math.log2(ref / 440));
+    const note = trans !== 0 ? ((t.note - 1 + trans) % 12 + 12) % 12 + 1 : t.note;
     $('#tunerNote').textContent = NOTE_NAMES[(note - 1 + 12) % 12];
-    $('#tunerOct').textContent = trans ? ` (移调 ${trans > 0 ? '+' + trans : trans} 半音)` : ' octave ' + (Math.floor((note - 1) / 12) - 1);
-    $('#tunerCents').textContent = just ? '● IN TUNE' : ((cents > 0 ? '+' : '') + Math.round(cents) + ' cents ' + (cents > 0 ? '(偏高)' : '(偏低)'));
-    const cl = Math.max(-50, Math.min(50, cents));
-    $('#tunerNeedle').style.left = (50 + cl * 0.9) + '%';
-    $('#tunerNeedle').classList.toggle('ok', !!just);
+    $('#tunerOct').textContent = trans ? `移调${trans > 0 ? '+' + trans : trans}` : 'oct' + (Math.floor((t.note - 1) / 12) - 1);
+    $('#tunerCents').textContent = t.just ? '● IN TUNE' : ((cents > 0 ? '+' : '') + Math.round(cents) + ' cents ' + (cents > 0 ? '(偏高)' : '(偏低)'));
+    paintStream(cents, t.just);
   } catch (e) { /* 断连时静默 */ }
 }
 
-/* 调音器移调下拉: 复用单块胶囊风格 (pselect) */
-let tunerTransVal = 0;
+/* 调音器移调/A= 控件绑定 (均在 TUNER 单块内) */
 function initTunerUI() {
   const host = document.querySelector('#tunerTransSel');
   const opts = [
@@ -1372,7 +1417,6 @@ function initMetro() {
   initShareUI();
   initMetro();
   initTunerUI();
-  $('#btnTuner').onclick = () => setTuner(!tunerOn);
   buildChains();
   buildSections();
   pollStatus();

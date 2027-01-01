@@ -24,21 +24,6 @@
     <aside id="sideRack"></aside>
     <section id="practice">
       <div class="fixed-tag">练 琴 台</div>
-      <div class="ptool">
-        <h3>调音器 <span class="dim">KATANA 实时音高</span></h3>
-        <div class="tuner-disp" id="tunerDisp">
-          <div class="t-note"><b id="tunerNote">--</b><span id="tunerOct"></span></div>
-          <div class="t-scale"><i id="tunerNeedle"></i></div>
-          <div class="t-cents" id="tunerCents">弹响任意弦</div>
-        </div>
-        <div id="tunerTransSel"></div>
-        <div class="t-opt">
-          <label class="slidl">A=<output id="tunerRefVal">440</output>Hz
-            <input type="range" id="tunerRef" min="430" max="450" step="1" value="440"></label>
-        </div>
-        <button id="btnTuner" class="primary btn-center">开启调音器</button>
-        <div class="dim small">移调/A=参考仅软件显示层换算，音箱按标准音高检测</div>
-      </div>
       <div class="ptool center">
         <h3>节拍器</h3>
         <div class="m-bpm">
@@ -75,7 +60,8 @@
     </section>
   </div>
   <div class="boardhint">
-    全部单块（BOOSTER/FX1/AMP/NS/DLY/FX2/REV）都可拖到任意插入点改变顺序, 放不下一行会自动换行; 松手即写入,
+    链头 <strong>TUNER（复刻 POLYTUNE）</strong>为常驻调音单块：踩圆形开关开启，弹响任意弦看 LED 流光（全绿=音准）；移调/A= 参考仅显示层换算，音箱按标准音检测。
+    其余单块（BOOSTER/FX1/AMP/NS/DLY/FX2/REV）都可拖到任意插入点改变顺序, 放不下一行会自动换行; 松手即写入,
     <span class="warn">引擎不接受的排列会自动回弹</span>。右侧立架 <strong>DLY2 / EQ 为固定串联单元</strong>（引擎固定链位, 不可拖拽但可正常调参）。FV 音量踏板无远程参数（官方 App 同样不可调）, 已固定链位不再上板。
     <span class="exp">实验性</span>:
     BOOSTER/FX1/REV 的移动与 AMP 面板旋钮已在数据层验证, 音效路由请用耳朵确认。

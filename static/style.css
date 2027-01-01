@@ -97,29 +97,11 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
 #practice { flex: 0 0 300px; display: flex; flex-direction: column; gap: 16px; padding: 18px 14px 12px; border-left: 1px dashed var(--line); }
 .fixed-tag { font-size: 11px; color: var(--dim); letter-spacing: 1px; border: 1px dashed rgba(255,255,255,.2); border-radius: 14px; padding: 4px 0; text-align: center; width: 200px; align-self: center; }
 
-/* 练琴台 (板面右侧竖栏: 调音器 + 节拍器) */
+/* 练琴台 (板面右侧竖栏: 节拍器) */
 .ptool { background: #16191f; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
 .ptool h3 { font-size: 13px; margin-bottom: 10px; }
 .ptool .dim { font-size: 11px; color: var(--dim); font-weight: 400; }
 .ptool .small { font-size: 10px; display: block; margin-top: 6px; line-height: 1.4; }
-.tuner-disp { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0 6px; min-height: 140px; justify-content: center; }
-.tuner-disp .t-note b { font-size: 44px; color: var(--txt); line-height: 1; font-weight: 700; }
-.tuner-disp .t-note span { font-size: 15px; color: var(--dim); margin-left: 3px; }
-.tuner-disp.on .t-note b { color: var(--acc); }
-.t-scale { position: relative; width: 220px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #5a7bd8, #3a414d 20%, #3a414d 80%, #d86a5a); }
-.t-scale::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: rgba(255,255,255,.5); }
-#tunerNeedle { position: absolute; top: -4px; left: 50%; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.7); transition: left .1s; }
-#tunerNeedle.ok { background: #67c46f; box-shadow: 0 0 8px rgba(103,196,111,.8); }
-.t-cents { font-size: 12px; color: var(--dim); font-family: Consolas, monospace; min-height: 16px; text-align: center; }
-.t-opt { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 6px 0 10px; font-size: 12px; color: var(--dim); }
-.t-opt select, .t-opt input { background: #101317; color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; width: 64px; font-size: 12px; }
-.t-opt select { width: 108px; }
-#tunerTransSel { margin: 12px auto 2px; }   /* 移调下拉 (host 即胶囊本体): 水平居中 */
-#tunerTransSel .psel { margin-top: 0; }   /* 移调下拉复用单块胶囊风格 */
-.slidl { display: flex; align-items: center; gap: 8px; }
-.slidl input[type=range] { width: 110px; }
-.slidl output { color: var(--acc2); font-family: Consolas, monospace; min-width: 30px; text-align: right; }
-.btn-center { display: block; margin: 0 auto; }
 .ptool.center { text-align: center; }
 .ptool.center h3 { text-align: left; }   /* 节拍器标题与调音器一致靠左 */
 .m-row.c, .m-sub.c { justify-content: center; }
@@ -176,6 +158,34 @@ svg.wormlayer { position: absolute; left: 0; top: 0; pointer-events: none; z-ind
   font-size: 11px; color: rgba(255,255,255,.5); letter-spacing: 1px;
   border: 1px dashed rgba(255,255,255,.28); border-radius: 20px; padding: 3px 12px;
 }
+.pedal .led.lit { background: var(--on); box-shadow: 0 0 8px rgba(86,194,113,.8); }
+
+/* 链头 TUNER 调音单块 (复刻 POLYTUNE: 墨绿机身 + 嵌入式 LED 屏 + 流光灯) */
+.tunerpedal .pname { background: rgba(255,255,255,.85); }
+.tunerpedal .tdisp {
+  width: 176px; margin-top: 8px; padding: 7px 6px 5px; border-radius: 9px;
+  background: linear-gradient(180deg, #0b1c10, #081007); border: 1px solid #223527;
+  box-shadow: inset 0 2px 10px rgba(0,0,0,.85);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  transition: opacity .15s;
+}
+.tunerpedal .tdisp.off { opacity: .5; }
+.tunerpedal .t-note2 { display: flex; align-items: baseline; gap: 5px; min-height: 38px; }
+.tunerpedal .t-note2 b {
+  font-size: 34px; line-height: 1; font-weight: 700; font-family: Consolas, monospace;
+  color: #79e08a; text-shadow: 0 0 12px rgba(110,225,140,.45);
+}
+.tunerpedal .t-note2 span { font-size: 11px; color: #4f8f5e; font-family: Consolas, monospace; }
+.tunerpedal .t-stream { display: flex; gap: 2px; align-items: center; min-height: 11px; }
+.tunerpedal .t-stream i { width: 8px; height: 9px; border-radius: 2px; background: #101f13; border: 1px solid #1c3320; transition: background .06s; }
+.tunerpedal .t-stream i.on { background: #e8a33d; border-color: #b9832f; box-shadow: 0 0 6px rgba(232,163,61,.5); }
+.tunerpedal .t-stream i.g.on { background: #67e084; border-color: #4fae68; box-shadow: 0 0 7px rgba(103,224,132,.65); }
+.tunerpedal .td-cents { font-size: 10.5px; color: #6fae7d; font-family: Consolas, monospace; min-height: 14px; text-align: center; }
+.tunerpedal .tctrls { display: flex; flex-direction: column; align-items: center; gap: 7px; margin-top: 9px; width: 100%; }
+.tunerpedal .psel { width: 152px; height: 26px; font-size: 12px; border-radius: 14px; margin-top: 0; padding: 0 9px 0 12px; }
+.tunerpedal .tref { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: rgba(255,255,255,.62); }
+.tunerpedal .tref input[type=range] { width: 88px; height: 3px; }
+.tunerpedal .tref output { color: var(--acc2); font-family: Consolas, monospace; min-width: 26px; }
 
 .jack { flex: 0 0 auto; width: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--dim); font-size: 11px; }
 .jack-in { position: absolute; left: -64px; top: 50%; transform: translateY(-50%); }  /* IN 出流悬挂板左缘, 行内不再占位 */
