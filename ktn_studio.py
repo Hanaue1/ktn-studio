@@ -226,10 +226,13 @@ for _i in range(27, 33):
     TYPE_TOKEN[_i] = 'SUBWAH'   # CRY/VO/FAT/LIGHT/7STRING/RESO WAH 复用 SUBWAH 段
 HIDDEN_FX = {33: 'TONE MODIFY', 34: 'SUB DELAY', 35: 'OVERTONE', 36: 'FEEDBACKER'}
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+# ---- 路径: 开发模式用源码目录; PyInstaller 打包后资源在 _MEIPASS, 可写数据在 exe 旁 ----
+IS_FROZEN = bool(getattr(sys, 'frozen', False))
+ROOT = os.path.dirname(sys.executable) if IS_FROZEN else os.path.dirname(os.path.abspath(__file__))
+RES = getattr(sys, '_MEIPASS', None) or ROOT
 
 def _build_fx_tables():
-    am = json.load(open(os.path.join(ROOT, 'address_map.json'), encoding='utf-8'))
+    am = json.load(open(os.path.join(RES, 'address_map.json'), encoding='utf-8'))
     tables = {}
     for sid in ('fx1', 'fx2'):
         per = {}
@@ -282,7 +285,6 @@ BLOCK_BYTE = {'booster': 0x0F, 'fx1': 0x05, 'amp': 0x02, 'ns': 0x0D, 'fv': 0x0C,
 BLOCK_NAME = {v: k for k, v in BLOCK_BYTE.items()}
 ALL8 = sorted(BLOCK_BYTE)
 TAILNODES = [0x08, 0x09, 0x0E, 0x12, 0x00, 0x03, 0x0B, 0x0A, 0x13, 0x10]
-ROOT = os.path.dirname(os.path.abspath(__file__))
 KB_PATH = os.path.join(ROOT, 'grammar_kb.json')
 
 def encode_order(order, branch=False):
@@ -428,11 +430,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         try:
-            if self.path in ('/', '/index.html'): self._file(os.path.join(ROOT, 'static', 'index.html'), 'text/html; charset=utf-8')
-            elif self.path == '/app.js': self._file(os.path.join(ROOT, 'static', 'app.js'), 'text/javascript; charset=utf-8')
-            elif self.path == '/art.js': self._file(os.path.join(ROOT, 'static', 'art.js'), 'text/javascript; charset=utf-8')
-            elif self.path == '/style.css': self._file(os.path.join(ROOT, 'static', 'style.css'), 'text/css; charset=utf-8')
-            elif self.path == '/api/db': self._file(os.path.join(ROOT, 'effects_db.json'), 'application/json; charset=utf-8')
+            if self.path in ('/', '/index.html'): self._file(os.path.join(RES, 'static', 'index.html'), 'text/html; charset=utf-8')
+            elif self.path == '/app.js': self._file(os.path.join(RES, 'static', 'app.js'), 'text/javascript; charset=utf-8')
+            elif self.path == '/art.js': self._file(os.path.join(RES, 'static', 'art.js'), 'text/javascript; charset=utf-8')
+            elif self.path == '/style.css': self._file(os.path.join(RES, 'static', 'style.css'), 'text/css; charset=utf-8')
+            elif self.path == '/api/db': self._file(os.path.join(RES, 'effects_db.json'), 'application/json; charset=utf-8')
             elif self.path == '/api/meta':
                 self._json({'sections': {k: {'title': v['title'], 'has_type': v['types'], 'params': v['params'], 'dynamic': bool(v.get('dynamic')), 'sys': bool(v.get('sys'))} for k, v in SECTIONS.items()},
                             'chains': {k: v[0] for k, v in CHAIN_BLOBS.items()},
@@ -597,14 +599,69 @@ def run_async(coro):
         threading.Thread(target=DEV_.loop.run_forever, daemon=True).start()
     return asyncio.run_coroutine_threadsafe(coro, DEV_.loop).result(timeout=40)
 
+def _autoconnect_worker():
+    """后台自动搜索并连接音箱; 断线后自动重连"""
+    import time as _t
+    _t.sleep(2.5)
+    while True:
+        try:
+            if not DEV_.connected:
+                DEV_.status = '正在搜索 KATANA-AIR…'
+                run_async(DEV_.connect(None))
+        except Exception:
+            DEV_.status = '自动连接等待中…'
+        _t.sleep(10 if DEV_.connected else 6)
+
+def _make_tray_icon_image():
+    from PIL import Image, ImageDraw
+    img = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([2, 2, 62, 62], radius=12, fill=(232, 163, 61, 255))
+    d.ellipse([14, 14, 50, 50], fill=(14, 16, 19, 255))
+    d.ellipse([26, 26, 38, 38], fill=(232, 163, 61, 255))
+    return img
+
+def _run_tray(url):
+    """系统托盘: 打开界面 / 退出"""
+    try:
+        import pystray
+        from pystray import Menu, MenuItem
+
+        def open_ui(*_):
+            webbrowser.open(url)
+
+        def quit_app(*_):
+            icon.stop()
+            import os as _os
+            _os._exit(0)
+
+        icon = pystray.Icon('KTN Studio', _make_tray_icon_image(), 'KTN Studio · %s' % url,
+                            Menu(MenuItem('打开界面', open_ui, default=True),
+                                 MenuItem('退出', quit_app)))
+        icon.run()
+    except Exception:
+        pass  # 无托盘环境 (SSH/精简系统) 时静默
+
 def main():
     port = 8230
     httpd = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    url = 'http://127.0.0.1:%d' % port
     print('=' * 52)
     print('  KTN Studio  ·  KATANA-AIR 调音台')
-    print('  http://127.0.0.1:%d   (Ctrl+C 退出)' % port)
+    print('  %s   (Ctrl+C 退出)' % url)
     print('=' * 52)
-    webbrowser.open('http://127.0.0.1:%d' % port)
+    threading.Thread(target=_autoconnect_worker, daemon=True).start()
+    if IS_FROZEN:
+        # 打包模式: 日志落盘 + 托盘 + 延迟开页 (等服务就绪)
+        try:
+            sys.stdout = open(os.path.join(ROOT, 'ktn-studio.log'), 'a', buffering=1, encoding='utf-8')
+            sys.stderr = sys.stdout
+        except Exception:
+            pass
+        threading.Thread(target=_run_tray, args=(url,), daemon=True).start()
+        threading.Thread(target=lambda: (time.sleep(1.2), webbrowser.open(url)), daemon=True).start()
+    else:
+        webbrowser.open(url)
     try: httpd.serve_forever()
     except KeyboardInterrupt: pass
 

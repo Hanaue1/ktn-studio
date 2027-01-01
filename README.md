@@ -5,13 +5,17 @@
 
 ## 启动
 
+**方式一（推荐）：独立软件**
+双击 `dist\KTNStudio.exe`（或桌面快捷方式「KTN Studio」）——自动打开浏览器 `http://127.0.0.1:8230`，后台自动搜索并连接音箱，系统托盘留有图标（打开界面 / 退出），无需安装 Python。语法库等可写数据保存在 exe 同目录。用 PyInstaller 重新打包：`pyinstaller --noconfirm --onefile --noconsole --name KTNStudio --icon ktn-icon.ico --collect-all bleak --collect-all winrt --hidden-import pystray._win32 --add-data "static;static" --add-data "address_map.json;." --add-data "effects_db.json;." ktn_studio.py`
+
+**方式二：源码运行**
 ```
 python D:\Coding\katana-air\ktn_studio\ktn_studio.py
 ```
 
-自动打开浏览器 `http://127.0.0.1:8230`。首次需点「连接音箱」（约 10-30 秒扫描+连接；失败就再点一次，Windows 蓝牙栈偶发抽风）。
+失败就稍等再试（首次扫描约 10-30 秒），Windows 蓝牙栈偶发抽风。
 
-> 依赖：`pip install bleak`（本机已装）
+> 依赖：`pip install bleak`（源码方式需要；独立 exe 已内置）
 > 音箱须开机、且手机 BTS App 未占用蓝牙连接。
 
 ## 功能
